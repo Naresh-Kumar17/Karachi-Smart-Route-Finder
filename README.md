@@ -10,15 +10,15 @@ Dijkstra and A*, and the data structures are written by us. A Qt window shows th
 ## 📊 Progress
 
 ```
-Phase 1  ██████████░░░░░░░░░░  half done (code ready, data not verified)
-Phase 2  ░░░░░░░░░░░░░░░░░░░░  written and tested, joins this repo next
+Phase 1  ██░░░░░░░░░░░░░░░░░░  in progress (build starter added)
+Phase 2  ██░░░░░░░░░░░░░░░░░░  started (DynArray)
 Phase 3+ ░░░░░░░░░░░░░░░░░░░░  not started
 ```
 
 | Phase | What it is | Status |
 |:-----:|------------|:------:|
-| 1 | Project setup, build, 40-60 places and 100-150 roads in CSV | 🟡 data needs checking |
-| 2 | Dynamic array, graph, hash table, CSV loader | 🟢 written, tested, not in this repo yet |
+| 1 | Project setup, build, 40-60 places and 100-150 roads in CSV | 🟡 in progress |
+| 2 | Dynamic array, graph, hash table, CSV loader | 🟡 in progress |
 | 3 | Min-heap and stack | ⚪ soon |
 | 4 | Dijkstra | ⚪ soon |
 | 5 | A* and console menu | ⚪ soon |
@@ -30,18 +30,12 @@ Phase 3+ ░░░░░░░░░░░░░░░░░░░░  not start
 
 ## ✅ Done so far (Phase 1)
 
-- [x] Folder layout and CMake build
-- [x] `data/places.csv`: 46 places
-- [x] `data/roads.csv`: 122 roads (43 street, 77 main, 2 expressway)
-- [x] `data_check` program: checks ids, names, Karachi area, unknown places, road distance vs straight line, and that every place can be reached
-- [x] `tools/qt_hello`: tiny Qt window to test each laptop
-- [ ] **Verify every row on a real map** (`docs/verification_checklist.md`) ← biggest job left
-- [ ] **Everyone builds `qt_hello` once** (not tested yet, Qt was not available when this was written)
-- [ ] Create the git repo and commit
+- [x] Basic CMake project and starter program
+- [ ] Data files and data checker
+- [ ] Verify all places and roads on a real map
+- [ ] Qt test program
 
-> ⚠️ **The data is a DRAFT.** It was generated from approximate coordinates. Distances are the straight line times
-> 1.25-1.45, and most roads have no name. It passes the format checks, but nobody has confirmed the roads exist.
-> Routes made from it are only a demo until the checklist is done.
+> Phase 1 is not complete yet. No map data has been added or verified in this checkout.
 
 ## 🔜 What will be added
 
@@ -60,35 +54,27 @@ Phase 3+ ░░░░░░░░░░░░░░░░░░░░  not start
 ```bash
 cmake -S . -B build
 cmake --build build
-build/data_check            # Windows: build\data_check.exe
-ctest --test-dir build
+ctest --test-dir build -C Debug --output-on-failure
+build/route_finder           # Windows: build\route_finder.exe
 ```
+
+With MSVC on Windows, the program may be in `build\Debug\route_finder.exe`.
 
 Expected output:
 
 ```
-places: 46
-roads:  122
-data looks fine
+Karachi Smart Route Finder
+Project setup is ready. Routing features are coming next.
 ```
-
-<details>
-<summary>🔍 Want to see it catch a mistake? Click here</summary>
-
-Open `data/roads.csv`, change a place name on any road to something that does not exist (for example `Nowhere`),
-and run `build/data_check` again. It will print `road row N: unknown place Nowhere`.
-Undo the change afterwards.
-
-</details>
 
 <details>
 <summary>✍️ How to verify the data (for the team)</summary>
 
-2. Split the list in three. Each person checks their rows on OpenStreetMap or Google Maps.
-3. For a place: is the pin in the right spot, is the name spelled the way people write it?
-4. For a road: are the two places really joined, is the distance the road distance (not a straight line), is the type realistic?
-5. Fix the CSV, tick the box, and run `build/data_check` again.
-6. When everything is ticked, delete the `# DRAFT` lines at the top of both CSV files.
+1. Split the list in three. Each person checks their rows on OpenStreetMap or Google Maps.
+2. For a place: is the pin in the right spot, is the name spelled the way people write it?
+3. For a road: are the two places really joined, is the distance the road distance (not a straight line), is the type realistic?
+4. Fix the CSV, tick the box, and run `build/data_check` again.
+5. When everything is ticked, delete the `# DRAFT` lines at the top of both CSV files.
 
 </details>
 
@@ -106,7 +92,7 @@ roads.csv:   from,to,road_name,distance_km,type,oneway
 - `oneway` is `yes` or `no`.
 - A road must never be shorter than the straight line between its two places (A* depends on this).
 
-More in `data/DATA_NOTES.md`.
+The CSV files and data notes will be added during Phase 1.
 
 </details>
 
@@ -117,20 +103,18 @@ More in `data/DATA_NOTES.md`.
 | File | What is in it |
 |------|---------------|
 | [PRD.md](PRD.md) | what we are building, goals, features, risks |
-| [docs/DESIGN.md](docs/DESIGN.md) | data structures, graph, algorithms |
-| [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) | the phases and when each one is done |
-| [docs/SETUP.md](docs/SETUP.md) | install and build on your laptop |
-| [docs/GUI_DESIGN.md](docs/GUI_DESIGN.md) | how the window will look |
-| [data/DATA_NOTES.md](data/DATA_NOTES.md) | CSV format and data rules |
+| [DESIGN.md](DESIGN.md) | data structures, graph, algorithms |
+| [IMPLEMENTATION.md](IMPLEMENTATION.md) | the phases and when each one is done |
+| [SETUP.md](SETUP.md) | install and build on your laptop |
+| [GUI_DESIGN.md](GUI_DESIGN.md) | how the window will look |
 
 ## 📁 Folders
 
 ```
-PRD.md   product requirements
-app/      data_check program (the data checker)
-data/     places.csv, roads.csv, DATA_NOTES.md
-docs/     design, setup, plan, GUI plan, verification checklist
-tools/    Qt test window
+PRD.md          product requirements
+app/            starter program
+data/           CSV map data (to be added in Phase 1)
+tools/          data checker and Qt test (to be added in Phase 1)
 ```
 
 ## 🗓️ Phase map

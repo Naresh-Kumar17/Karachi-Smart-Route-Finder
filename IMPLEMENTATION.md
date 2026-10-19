@@ -16,7 +16,7 @@ Phases are in order. Do not start the GUI until Phase 6 is done.
 - [ ] Every row is verified on a real map (`docs/verification_checklist.md` fully ticked), `# DRAFT` lines removed
 - [ ] `qt_hello` shows a window on all three laptops
 
-**Status:** code ready, data still draft.
+**Status:** build starter added; data, data checker, and Qt test are not in the repository yet.
 
 ## Phase 2: Basic structures
 **Build**
@@ -30,7 +30,7 @@ Phases are in order. Do not start the GUI until Phase 6 is done.
 - [ ] Two-way road gives 2 edges, one-way gives 1
 - [ ] Tests also pass with the address/undefined-behaviour checkers on (`-fsanitize=address,undefined`)
 
-**Status:** already written and tested in an earlier version. It moves into this repo when Phase 1 data is verified.
+**Status:** `DynArray<T>` and its tests are underway; the other structures and map data are still pending.
 
 ## Phase 3: Heap and stack
 **Build:** `MinHeap` (push, pop, empty, size) and `Stack`.

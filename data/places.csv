@@ -1,0 +1,48 @@
+# DRAFT: coordinates are approximate; verify every place on a real map before trusting routes.
+id,name,category,latitude,longitude
+0,Keamari,neighborhood,24.8467,66.9740
+1,Karachi Port,landmark,24.8440,66.9800
+2,Kharadar,neighborhood,24.8500,66.9910
+3,Mithadar,neighborhood,24.8550,66.9960
+4,Lyari,neighborhood,24.8710,66.9950
+5,Saddar,neighborhood,24.8600,67.0010
+6,Jinnah Airport,airport,24.9065,67.1608
+7,PECHS,neighborhood,24.8670,67.0610
+8,Bahadurabad,neighborhood,24.8830,67.0660
+9,Gulshan-e-Iqbal,neighborhood,24.9210,67.0900
+10,Numaish Chowrangi,landmark,24.8730,67.0320
+11,Mazar-e-Quaid,landmark,24.8780,67.0390
+12,Frere Hall,landmark,24.8470,67.0340
+13,JPMC,hospital,24.8550,67.0350
+14,Clifton,neighborhood,24.8130,67.0300
+15,Teen Talwar,landmark,24.8210,67.0340
+16,DHA Phase 5,neighborhood,24.8030,67.0610
+17,Sea View,landmark,24.7890,67.0670
+18,Korangi,neighborhood,24.8300,67.1230
+19,Landhi,neighborhood,24.8430,67.1950
+20,Malir,neighborhood,24.8930,67.2040
+21,Shah Faisal Colony,neighborhood,24.8790,67.1350
+22,Model Colony,neighborhood,24.9040,67.1810
+23,Drigh Road,landmark,24.8910,67.1240
+24,Gulistan-e-Johar,neighborhood,24.9160,67.1300
+25,Safoora Chowrangi,landmark,24.9440,67.1550
+26,University Road,road,24.9270,67.0950
+27,NED University,university,24.9330,67.1130
+28,Federal B Area,neighborhood,24.9290,67.0650
+29,Liaquatabad,neighborhood,24.9050,67.0380
+30,Nazimabad,neighborhood,24.9120,67.0250
+31,North Nazimabad,neighborhood,24.9500,67.0350
+32,Orangi Town,neighborhood,24.9550,66.9950
+33,SITE Area,neighborhood,24.8890,66.9990
+34,Manghopir,neighborhood,24.9840,66.9850
+35,Surjani Town,neighborhood,25.0180,67.0630
+36,North Karachi,neighborhood,25.0050,67.0670
+37,New Karachi,neighborhood,25.0150,67.0820
+38,Buffer Zone,neighborhood,24.9880,67.0660
+39,Gulberg,neighborhood,24.9440,67.0580
+40,Karachi Cantt Station,station,24.8460,67.0390
+41,I.I. Chundrigar Road,road,24.8490,67.0010
+42,Tower,landmark,24.8500,66.9980
+43,Gulshan-e-Maymar,neighborhood,25.0400,67.1350
+44,Bahria Town,neighborhood,25.0270,67.3000
+45,Karachi University,university,24.9410,67.1160

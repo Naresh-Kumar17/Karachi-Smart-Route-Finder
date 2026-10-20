@@ -52,7 +52,7 @@ The route comes from Dijkstra and A*. A window draws the map and highlights the 
 ### Should have (only after the core works)
 | ID | Feature |
 |----|---------|
-| F11 | Qt window: choose places, choose mode and algorithm, see the route drawn on the map |
+| F11 | Python window: choose places, choose mode and algorithm, see the route drawn on the map |
 | F12 | Click a road in the window to block it |
 | F13 | Results panel: distance, estimated time, number of places explored, road names on the route |
 
@@ -80,9 +80,9 @@ Trie for place-name search, BFS (fewest roads), nearest hospital, peak-hour rout
 - The data must be checked against a real map before we trust any route from it.
 
 ## 9. Non-functional requirements
-- Language: C++17 for the core. No Qt code inside the core.
+- Language: C++17 for the routing core and Python 3.10+ with Tkinter for the GUI. No GUI code inside the core.
 - A route on this map must come back instantly (well under one second).
-- The core and tests build with CMake without Qt installed.
+- The C++ core and tests build with CMake. The Python GUI uses the standard library and has no extra package dependencies.
 - The same code builds on all three team laptops (Windows).
 - Code is readable and commented where it is not obvious.
 
@@ -98,11 +98,10 @@ Trie for place-name search, BFS (fewest roads), nearest hospital, peak-hour rout
 | Risk | What it does to us | What we do |
 |------|--------------------|-----------|
 | Data is not verified | Routes look right but are made up | Split the checklist in three and finish it early |
-| Qt does not build on someone's laptop | GUI blocked | Build the Qt test program on every laptop in the first week |
+| Tkinter is missing from someone's Python install | GUI blocked | Check Python and Tkinter on every laptop early |
 | A* gives a worse route than Dijkstra | Wrong result, hard to debug | Keep the "road >= straight line" rule; test A* against Dijkstra on every pair |
 | GUI takes too long | Core left unfinished | Core first. If time runs out, the console menu is the final product |
 | Optional features creep in | Nothing finished | Optional list stays closed until Must-have is done |
 
 ## 12. Open questions
-- Is a Python GUI over a C++ backend allowed? (Email sent to the teacher. Until we hear back, the plan is Qt in C++.)
 - Which exact places go in the final 40-60? (Decide while verifying data.)

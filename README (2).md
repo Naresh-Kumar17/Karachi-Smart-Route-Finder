@@ -1,7 +1,7 @@
 # 🗺️ Karachi Smart Route Finder
 
 A DSA project that finds the best route between two places in Karachi. The map is a graph, the routes come from
-Dijkstra and A*, and the data structures are written by us. A Qt window shows the result at the end.
+Dijkstra and A*, and the data structures are written by us. A Python window shows the result at the end.
 
 **Team:** Naresh Kumar (25K-2501) · Rubas Gohar (25K-2539) · Muhammad Bin Shayan (25K-2519)
 
@@ -23,7 +23,7 @@ Phase 3+ ░░░░░░░░░░░░░░░░░░░░  not start
 | 4 | Dijkstra | ⚪ soon |
 | 5 | A* and console menu | ⚪ soon |
 | 6 | Blocked roads and recalculation | ⚪ soon |
-| 7 | Qt window | ⚪ soon |
+| 7 | Python GUI | ⚪ soon |
 | 8 | Testing and comparison (route cost, places explored) | ⚪ soon |
 
 ---
@@ -34,9 +34,9 @@ Phase 3+ ░░░░░░░░░░░░░░░░░░░░  not start
 - [x] `data/places.csv`: 46 places
 - [x] `data/roads.csv`: 122 roads (43 street, 77 main, 2 expressway)
 - [x] `data_check` program: checks ids, names, Karachi area, unknown places, road distance vs straight line, and that every place can be reached
-- [x] `tools/qt_hello`: tiny Qt window to test each laptop
+- [x] Python GUI window to test each laptop
 - [ ] **Verify every row on a real map** (`docs/verification_checklist.md`) ← biggest job left
-- [ ] **Everyone builds `qt_hello` once** (not tested yet, Qt was not available when this was written)
+- [ ] **Everyone runs the Python GUI once**
 - [ ] Create the git repo and commit
 
 > ⚠️ **The data is a DRAFT.** It was generated from approximate coordinates. Distances are the straight line times
@@ -49,7 +49,7 @@ Phase 3+ ░░░░░░░░░░░░░░░░░░░░  not start
 - **Phase 3:** binary min-heap (for Dijkstra) and stack (to build the route back)
 - **Phase 4-5:** Dijkstra, A*, a menu where you type a start and an end
 - **Phase 6:** block a road and get a new route
-- **Phase 7:** Qt map window
+- **Phase 7:** Python map window
 - **Phase 8:** tests, and a table comparing Dijkstra and A*
 - **Only if time is left:** Trie search, BFS, nearest hospital, peak-hour routing
 
@@ -130,7 +130,7 @@ PRD.md   product requirements
 app/      data_check program (the data checker)
 data/     places.csv, roads.csv, DATA_NOTES.md
 docs/     design, setup, plan, GUI plan, verification checklist
-tools/    Qt test window
+gui/      Python Tkinter window
 ```
 
 ## 🗓️ Phase map
@@ -142,6 +142,6 @@ flowchart LR
     C --> D[4 Dijkstra]
     D --> E[5 A* + menu]
     E --> F[6 Blocked roads]
-    F --> G[7 Qt window]
+    F --> G[7 Python GUI]
     G --> H[8 Tests + comparison]
 ```

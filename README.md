@@ -1,7 +1,7 @@
 # 🗺️ Karachi Smart Route Finder
 
 A DSA project that finds the best route between two places in Karachi. The map is a graph, the routes come from
-Dijkstra and A*, and the data structures are written by us. A Qt window shows the result at the end.
+Dijkstra and A*, and the data structures are written by us. A Python window will show the result.
 
 **Team:** Naresh Kumar (25K-2501) · Rubas Gohar (25K-2539) · Muhammad Bin Shayan (25K-2519)
 
@@ -23,7 +23,7 @@ Phase 3+ ░░░░░░░░░░░░░░░░░░░░  not start
 | 4 | Dijkstra | ⚪ soon |
 | 5 | A* and console menu | ⚪ soon |
 | 6 | Blocked roads and recalculation | ⚪ soon |
-| 7 | Qt window | ⚪ soon |
+| 7 | Python GUI connected to C++ core | ⚪ soon |
 | 8 | Testing and comparison (route cost, places explored) | ⚪ soon |
 
 ---
@@ -33,7 +33,7 @@ Phase 3+ ░░░░░░░░░░░░░░░░░░░░  not start
 - [x] Basic CMake project and starter program
 - [ ] Data files and data checker
 - [ ] Verify all places and roads on a real map
-- [ ] Qt test program
+- [x] Basic Python GUI window
 
 > Phase 1 is not complete yet. No map data has been added or verified in this checkout.
 
@@ -43,7 +43,7 @@ Phase 3+ ░░░░░░░░░░░░░░░░░░░░  not start
 - **Phase 3:** binary min-heap (for Dijkstra) and stack (to build the route back)
 - **Phase 4-5:** Dijkstra, A*, a menu where you type a start and an end
 - **Phase 6:** block a road and get a new route
-- **Phase 7:** Qt map window
+- **Phase 7:** connect the Python map window to the C++ routing core
 - **Phase 8:** tests, and a table comparing Dijkstra and A*
 - **Only if time is left:** Trie search, BFS, nearest hospital, peak-hour routing
 
@@ -56,6 +56,7 @@ cmake -S . -B build
 cmake --build build
 ctest --test-dir build -C Debug --output-on-failure
 build/route_finder           # Windows: build\route_finder.exe
+python gui\main.py
 ```
 
 With MSVC on Windows, the program may be in `build\Debug\route_finder.exe`.
@@ -114,7 +115,8 @@ The CSV files and data notes will be added during Phase 1.
 PRD.md          product requirements
 app/            starter program
 data/           CSV map data (to be added in Phase 1)
-tools/          data checker and Qt test (to be added in Phase 1)
+tools/          data checker (to be added in Phase 1)
+gui/            Python Tkinter interface
 ```
 
 ## 🗓️ Phase map
@@ -126,6 +128,6 @@ flowchart LR
     C --> D[4 Dijkstra]
     D --> E[5 A* + menu]
     E --> F[6 Blocked roads]
-    F --> G[7 Qt window]
+    F --> G[7 Python GUI]
     G --> H[8 Tests + comparison]
 ```

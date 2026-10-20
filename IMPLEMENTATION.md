@@ -1,22 +1,22 @@
 # Implementation plan
 
 What gets built, in what order, and how we know each step is finished.
-Phases are in order. Do not start the GUI until Phase 6 is done.
+Phases are in order. The Python GUI may be built in small steps, but do not connect route finding until Phase 6 is done.
 
 ## Phase 1: Setup and data
 **Build**
 - Folder layout, CMake, `.gitignore`
 - `data/places.csv` (40-60 places) and `data/roads.csv` (100-150 roads)
 - `data_check` program (checks the data)
-- `tools/qt_hello` to test Qt on each laptop
+- Python 3 with Tkinter for the GUI
 
 **Done when**
 - [ ] Every laptop builds the project
 - [ ] `build/data_check` says "data looks fine"
 - [ ] Every row is verified on a real map (`docs/verification_checklist.md` fully ticked), `# DRAFT` lines removed
-- [ ] `qt_hello` shows a window on all three laptops
+- [ ] `python gui/main.py` opens a window on all three laptops
 
-**Status:** build starter added; data, data checker, and Qt test are not in the repository yet.
+**Status:** C++ build starter and first Python GUI window added; data and data checker are still missing.
 
 ## Phase 2: Basic structures
 **Build**
@@ -65,8 +65,8 @@ Phases are in order. Do not start the GUI until Phase 6 is done.
 - [ ] Blocking the only road to a place gives "no route"
 - [ ] Unblocking brings the old route back
 
-## Phase 7: Qt window (only after Phase 6)
-**Build:** the window in `docs/GUI_DESIGN.md`.
+## Phase 7: Python GUI (connect after Phase 6)
+**Build:** connect the Python GUI in `gui/main.py` to the C++ routing core.
 
 **Done when**
 - [ ] Choose two places, press Find, the route is drawn and the numbers are shown

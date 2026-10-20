@@ -1,6 +1,6 @@
 # Setup
 
-Follow these steps to build the starter program. Phase 1 is still in progress; the map data, data checker, and Qt test program are not in the project yet.
+Follow these steps to build the C++ starter and run the Python GUI. Phase 1 is still in progress; the map data and data checker are not in the project yet.
 
 ## 1. Install
 
@@ -9,9 +9,9 @@ Follow these steps to build the starter program. Phase 1 is still in progress; t
 | C++ compiler (MinGW-w64 or MSVC; GCC/Clang on Linux) | Builds the program | `g++ --version` |
 | CMake 3.16 or newer | Builds the project | `cmake --version` |
 | Git | Gets the project | `git --version` |
-| Qt 6 with Widgets | Used later for the GUI | Not needed for the starter program |
+| Python 3.10 or newer with Tkinter | Runs the GUI | `python --version` and `python -c "import tkinter; print('Tkinter is ready')"` |
 
-On Windows, Qt Creator with a MinGW kit is one option for installing the compiler and CMake.
+Tkinter is part of Python's standard library, so no extra Python packages are needed. Some minimal Python installations may not include Tkinter; install a regular Python build that includes Tcl/Tk if the check fails.
 
 ## 2. Get the code
 
@@ -29,6 +29,7 @@ cmake -S . -B build
 cmake --build build
 ctest --test-dir build -C Debug --output-on-failure
 build\route_finder.exe
+python gui\main.py
 ```
 
 With MSVC, the program may be at `build\Debug\route_finder.exe`.
@@ -45,7 +46,8 @@ Project setup is ready. Routing features are coming next.
 | Problem | Fix |
 |---------|-----|
 | `cmake` not found | Install CMake or add its `bin` folder to PATH |
-| `g++` not found | Install a C++ compiler or use a configured Qt Creator kit |
+| `g++` not found | Install a C++ compiler |
+| `No module named tkinter` | Install Python with Tcl/Tk support enabled |
 | Build files are out of date | Delete only the project's `build` folder, then run the CMake commands again |
 
 ## 5. Git habits

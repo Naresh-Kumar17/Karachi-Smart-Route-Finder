@@ -1,12 +1,18 @@
 # How the GUI will look
 
-Built in **Qt 6 Widgets (C++)**, only after the console version works (Phase 7).
+The GUI uses **Python Tkinter**, which is included with most Python installations. This navigation-style preview is built early; real route finding is connected after the C++ core is ready.
 This is a plan. The final window can differ a little.
 
 > All place names, routes and numbers in the pictures below are examples, not real results.
 >
-> Python for the GUI is not decided. We asked the teacher. If it is allowed, the screens below stay the same;
-> only the toolkit changes.
+The routing algorithms stay in C++. Python is only responsible for showing controls and results.
+
+## 1. Visual style
+- Use a dark, immersive navigation view with a charcoal city map, blue route line, and bright turn card.
+- Keep trip information in compact floating panels over the map.
+- Use shaded building blocks, parks, street lines, a route marker, and small map controls to suggest a 3D city view.
+- Map controls zoom and reset the schematic preview; the map can be dragged to pan.
+- All map locations, roads, and trip numbers in the starter preview are illustrative, not verified navigation data.
 
 ## 1. Honest limits
 - The map is **drawn by us** from latitude/longitude: dots for places, lines for roads. It is not Google Maps and has no street tiles.
@@ -118,27 +124,24 @@ The map shows no route line.
 - Nothing chosen: Find button stays disabled.
 - Data failed to load: a dialog lists the file, line and reason; the window opens empty with Find disabled.
 
-## 6. Qt pieces we will use
-| Need | Qt class |
+## 6. Python pieces we will use
+| Need | Tkinter widget |
 |------|----------|
-| Main window | `QMainWindow` |
-| Left panel | `QWidget` with `QComboBox`, `QRadioButton`, `QPushButton` |
-| Map | `QGraphicsView` + `QGraphicsScene` (items: `QGraphicsEllipseItem`, `QGraphicsLineItem`) |
-| Result bar | `QLabel` in a `QGroupBox` |
-| Compare dialog | `QDialog` with `QTableWidget` |
-| Search in the drop-down | `QCompleter` (Qt's own; our Trie is optional later) |
+| Main window | `Tk` |
+| Left panel | `Frame`, `Entry`, `Combobox`, `Button` |
+| Map | `Canvas` |
+| Result bar | `Label` |
+| Compare dialog | `Toplevel` with labels or a simple table |
+| Search in the drop-down | `Combobox` text search |
 
 Latitude/longitude become screen x/y by scaling the min/max of all places into the map area. Latitude is flipped, because the screen y axis points down.
 
 ## 7. Structure in code
 ```
 gui/
-  MainWindow.h/.cpp     builds the window, handles buttons
-  MapView.h/.cpp        draws places, roads, route; click on road
-  CompareDialog.h/.cpp  table of Dijkstra vs A*
-  main.cpp              starts the app, loads the data, opens the window
+  main.py               builds the window and handles buttons
 ```
-The GUI only calls the core (`Graph`, `dijkstra`, `astar`). No algorithm code lives in `gui/`.
+The GUI only calls the C++ core. No routing algorithm code lives in `gui/`.
 
 ## 8. Fallback
-If Qt is not stable by the end, the console menu in `app/` is the final screen. The core and the results are the same.
+If the GUI is not stable by the end, the console menu in `app/` is the fallback. The core and results stay the same.

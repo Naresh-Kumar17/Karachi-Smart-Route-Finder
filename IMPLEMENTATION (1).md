@@ -30,7 +30,7 @@ Small steps keep the history clear and let the three of us work at the same time
 | 1.6 | `roads.csv` (100-150 roads) | `data: roads` | `data_check` passes |
 | 1.7 | Verify places on a real map **‖** | `data: verify places` | every place ticked in `verification_checklist.md` |
 | 1.8 | Verify roads on a real map **‖** | `data: verify roads` | every road ticked, `# DRAFT` lines removed |
-| 1.9 | `qt_hello` builds on every laptop **‖** | `tools: qt hello test` | window appears on all three |
+| 1.9 | Python with Tkinter opens on every laptop **‖** | `gui: python window check` | `python gui/main.py` opens a window |
 
 ## Phase 2: Dynamic array
 | # | Step | Commit | Done when |
@@ -124,10 +124,10 @@ Small steps keep the history clear and let the three of us work at the same time
 | 12.3 | Time both algorithms on many runs | `tools: timing` | numbers recorded |
 | 12.4 | Write the findings (what the table shows and why) | `docs: comparison results` | matches the table |
 
-## Phase 13: Qt window (only after Phase 12)
+## Phase 13: Python GUI (connect after Phase 12)
 | # | Step | Commit | Done when |
 |---|------|--------|-----------|
-| 13.1 | Window skeleton, CMake with Qt (core stays Qt-free) | `gui: window skeleton` | empty window opens |
+| 13.1 | Connect Python window to the C++ core | `gui: connect core` | window requests a real route from C++ |
 | 13.2 | Draw places and roads from latitude/longitude | `gui: draw map` | all places visible |
 | 13.3 | Left panel: From, To, cost, algorithm, buttons | `gui: control panel` | controls show |
 | 13.4 | Find route and draw it | `gui: show route` | thick line on the route |

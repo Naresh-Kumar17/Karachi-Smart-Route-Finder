@@ -5,16 +5,16 @@ How the program is built. Read this before writing code.
 ## 1. Big picture
 
 ```
-   CSV files                 core (plain C++, no Qt)                      screens
+   CSV files                 core (plain C++)                         screens
  +-----------+        +---------------------------------+         +-----------------+
  | places.csv|        |  CsvLoader --> Graph <-- HashTable|        | Console menu    |
- | roads.csv | -----> |                 |                | -----> | Qt window       |
+ | roads.csv | -----> |                 |                | -----> | Python GUI      |
  +-----------+        |   Dijkstra / A* (use MinHeap)    |        | (later)         |
                       |   Stack builds the final route   |        +-----------------+
                       +---------------------------------+
 ```
 
-Rule: the core never includes Qt. The screens only call the core. This keeps tests simple and lets us fall back to the console.
+Rule: the core contains no GUI code. The Python GUI calls the C++ core; the console and GUI use the same routing logic.
 
 ## 2. Data structures (all written by us)
 
@@ -67,7 +67,7 @@ Edge  { to, roadId }
 core/include/rf/   DynArray.h  HashTable.h  Graph.h  MinHeap.h  Stack.h  Dijkstra.h  AStar.h  CsvLoader.h  RoadType.h
 core/src/          HashTable.cpp  Graph.cpp  CsvLoader.cpp  Dijkstra.cpp  AStar.cpp  RoadType.cpp
 app/               console menu (main.cpp)
-gui/               Qt window (later)
+gui/               Python Tkinter window
 tests/             test programs and CSV fixtures
 data/              places.csv  roads.csv  DATA_NOTES.md
 ```

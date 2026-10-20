@@ -93,19 +93,20 @@ data/              places.csv  roads.csv  DATA_NOTES.md
 The C++ program has a `--serve` mode. Python starts it **once** as a child process and sends one text line per request. C++ answers with one line (or a block of lines) and flushes its output every time.
 
 ```
-Python                                                  C++ (route_cli --serve)
+Python                                                  C++ (route_finder --serve)
   |  PLACES                                                |
   |  ------------------------------------------------->   |
   |  <-----------------  N, then N lines: id|name|category|lat|lon
   |  ROADS                                                 |
   |  <-----------------  N, then N lines: id|from|to|name|km|type|oneway|blocked
   |  ROUTE Saddar|Clifton|distance|astar                   |
-  |  <-----------------  OK 7.9 14.2 12 Saddar;Frere Hall;Clifton   (km, minutes, explored, places)
+  |  <-----------------  OK|7.9|14.2|12|0,4,7|5,22             (km, minutes, explored, place IDs, road IDs)
   |  BLOCK 41   /  UNBLOCK 41                              |
   |  <-----------------  OK
   |  (no route)  <-----  NONE
-  |  (bad input) <-----  ERR <reason>
+  |  (bad input) <-----  ERR|<reason>
 ```
+The `OK` route response includes the ordered place IDs and road IDs so the GUI can highlight the exact roads. A route with no result returns `NONE`.
 
 Why this way:
 - All algorithms and all data checks stay in C++, so the DSA part is still the C++ part.

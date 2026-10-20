@@ -70,7 +70,7 @@ Colour is never the only signal: start/end have letters, blocked roads have dash
 1. Pick **From** and **To** from the lists.
 2. Choose **Shortest distance** or **Fastest time**, and **Dijkstra** or **A***.
 3. Press **Find route**: the route is drawn and the result bar fills in.
-4. **Click a road** on the map: a small menu offers "Block road" or "Unblock road". Press Find again to get a new route.
+4. **Right-click a road** on the map: a small menu offers "Block road" or "Unblock road". Press Find again to get a new route.
 5. Press **Compare both**: runs Dijkstra and A* on the same pair and shows the table below.
 6. Zoom with [+] / [-] or the mouse wheel. Reset view puts the whole map back.
 
@@ -153,11 +153,8 @@ Font: Segoe UI (Windows default), 11 pt for labels, 12 pt for values, 16 pt bold
 ## 9. Structure in code
 ```
 gui/
-  main.py          starts the app
-  backend.py       starts the C++ program, sends one line, reads the answer (see docs/DESIGN.md section 8)
-  app.py           window, panel, result card, status bar
-  map_canvas.py    draws places, roads, route; click and hover
-  compare.py       compare dialog
+  main.py          window, route controls, map drawing, result and compare dialog
+  backend.py       starts the C++ program and exchanges protocol messages (see DESIGN.md section 8)
 ```
 Rule: **no algorithm, graph or CSV code in `gui/`.** Python only draws and calls `backend.py`. Pull requests with route logic in Python are rejected.
 

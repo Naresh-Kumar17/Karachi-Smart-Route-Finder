@@ -1,0 +1,124 @@
+# DRAFT: generated connector links and estimated distances; not verified real roads.
+from,to,road_name,distance_km,type,oneway
+Keamari,Karachi Port,Draft Connector 001,1.11,street,yes
+Karachi Port,Kharadar,Draft Connector 002,1.95,main,no
+Kharadar,Mithadar,Draft Connector 003,1.21,expressway,no
+Mithadar,Lyari,Draft Connector 004,2.61,street,no
+Lyari,Saddar,Draft Connector 005,2.04,main,no
+Saddar,Jinnah Airport,Draft Connector 006,23.05,expressway,no
+Jinnah Airport,PECHS,Draft Connector 007,15.03,street,no
+PECHS,Bahadurabad,Draft Connector 008,2.70,main,no
+Bahadurabad,Gulshan-e-Iqbal,Draft Connector 009,6.77,expressway,no
+Gulshan-e-Iqbal,Numaish Chowrangi,Draft Connector 010,10.89,street,no
+Numaish Chowrangi,Mazar-e-Quaid,Draft Connector 011,1.41,main,no
+Mazar-e-Quaid,Frere Hall,Draft Connector 012,4.90,expressway,yes
+Frere Hall,JPMC,Draft Connector 013,1.41,street,no
+JPMC,Clifton,Draft Connector 014,6.54,main,no
+Clifton,Teen Talwar,Draft Connector 015,1.52,expressway,no
+Teen Talwar,DHA Phase 5,Draft Connector 016,4.76,street,no
+DHA Phase 5,Sea View,Draft Connector 017,2.46,main,no
+Sea View,Korangi,Draft Connector 018,10.00,expressway,no
+Korangi,Landhi,Draft Connector 019,10.20,street,no
+Landhi,Malir,Draft Connector 020,7.81,main,no
+Malir,Shah Faisal Colony,Draft Connector 021,9.83,expressway,no
+Shah Faisal Colony,Model Colony,Draft Connector 022,7.50,street,no
+Model Colony,Drigh Road,Draft Connector 023,8.20,main,yes
+Drigh Road,Gulistan-e-Johar,Draft Connector 024,4.04,expressway,no
+Gulistan-e-Johar,Safoora Chowrangi,Draft Connector 025,5.61,street,no
+Safoora Chowrangi,University Road,Draft Connector 026,8.76,main,no
+University Road,NED University,Draft Connector 027,2.81,expressway,no
+NED University,Federal B Area,Draft Connector 028,6.76,street,no
+Federal B Area,Liaquatabad,Draft Connector 029,5.35,main,no
+Liaquatabad,Nazimabad,Draft Connector 030,2.26,expressway,no
+Nazimabad,North Nazimabad,Draft Connector 031,6.06,street,no
+North Nazimabad,Orangi Town,Draft Connector 032,5.70,main,no
+Orangi Town,SITE Area,Draft Connector 033,10.12,expressway,no
+SITE Area,Manghopir,Draft Connector 034,14.59,street,yes
+Manghopir,Surjani Town,Draft Connector 035,11.98,main,no
+Surjani Town,North Karachi,Draft Connector 036,2.23,expressway,no
+North Karachi,New Karachi,Draft Connector 037,2.73,street,no
+New Karachi,Buffer Zone,Draft Connector 038,4.80,main,no
+Buffer Zone,Gulberg,Draft Connector 039,6.89,expressway,no
+Gulberg,Karachi Cantt Station,Draft Connector 040,15.14,street,no
+Karachi Cantt Station,I.I. Chundrigar Road,Draft Connector 041,5.40,main,no
+I.I. Chundrigar Road,Tower,Draft Connector 042,0.64,expressway,no
+Tower,Gulshan-e-Maymar,Draft Connector 043,34.28,street,no
+Gulshan-e-Maymar,Bahria Town,Draft Connector 044,22.73,main,no
+Bahria Town,Karachi University,Draft Connector 045,28.37,expressway,yes
+Keamari,Kharadar,Draft Connector 046,2.57,street,no
+Karachi Port,Mithadar,Draft Connector 047,2.93,main,no
+Kharadar,Lyari,Draft Connector 048,3.40,expressway,no
+Mithadar,Saddar,Draft Connector 049,1.21,street,no
+Lyari,Jinnah Airport,Draft Connector 050,23.40,main,no
+Saddar,PECHS,Draft Connector 051,8.44,expressway,no
+Jinnah Airport,Bahadurabad,Draft Connector 052,13.58,street,no
+PECHS,Gulshan-e-Iqbal,Draft Connector 053,9.22,main,no
+Bahadurabad,Numaish Chowrangi,Draft Connector 054,5.07,expressway,no
+Gulshan-e-Iqbal,Mazar-e-Quaid,Draft Connector 055,9.68,street,no
+Numaish Chowrangi,Frere Hall,Draft Connector 056,4.11,main,yes
+Mazar-e-Quaid,JPMC,Draft Connector 057,3.70,expressway,no
+Frere Hall,Clifton,Draft Connector 058,5.33,street,no
+JPMC,Teen Talwar,Draft Connector 059,5.31,main,no
+Clifton,DHA Phase 5,Draft Connector 060,4.68,expressway,no
+Teen Talwar,Sea View,Draft Connector 061,6.78,street,no
+DHA Phase 5,Korangi,Draft Connector 062,9.57,main,no
+Sea View,Landhi,Draft Connector 063,19.43,expressway,no
+Korangi,Malir,Draft Connector 064,14.73,street,no
+Landhi,Shah Faisal Colony,Draft Connector 065,10.00,main,no
+Malir,Model Colony,Draft Connector 066,3.74,expressway,no
+Shah Faisal Colony,Drigh Road,Draft Connector 067,2.54,street,yes
+Model Colony,Gulistan-e-Johar,Draft Connector 068,7.37,main,no
+Drigh Road,Safoora Chowrangi,Draft Connector 069,9.21,expressway,no
+Gulistan-e-Johar,University Road,Draft Connector 070,5.24,street,no
+Safoora Chowrangi,NED University,Draft Connector 071,6.15,main,no
+University Road,Federal B Area,Draft Connector 072,4.29,expressway,no
+NED University,Liaquatabad,Draft Connector 073,11.24,street,no
+Federal B Area,Nazimabad,Draft Connector 074,6.21,main,no
+Liaquatabad,North Nazimabad,Draft Connector 075,6.97,expressway,no
+Nazimabad,Orangi Town,Draft Connector 076,7.84,street,no
+North Nazimabad,SITE Area,Draft Connector 077,10.59,main,no
+Orangi Town,Manghopir,Draft Connector 078,4.76,expressway,yes
+SITE Area,Surjani Town,Draft Connector 079,21.43,street,no
+Manghopir,North Karachi,Draft Connector 080,11.79,main,no
+Surjani Town,New Karachi,Draft Connector 081,2.82,expressway,no
+North Karachi,Buffer Zone,Draft Connector 082,2.76,street,no
+New Karachi,Gulberg,Draft Connector 083,11.35,main,no
+Buffer Zone,Karachi Cantt Station,Draft Connector 084,21.83,expressway,no
+Gulberg,I.I. Chundrigar Road,Draft Connector 085,16.44,street,no
+Keamari,Mithadar,Draft Connector 086,3.45,main,no
+Karachi Port,Lyari,Draft Connector 087,4.74,expressway,no
+Kharadar,Saddar,Draft Connector 088,2.23,street,no
+Mithadar,Jinnah Airport,Draft Connector 089,23.94,main,yes
+Lyari,PECHS,Draft Connector 090,9.21,expressway,no
+Saddar,Bahadurabad,Draft Connector 091,9.70,street,no
+Jinnah Airport,Gulshan-e-Iqbal,Draft Connector 092,10.08,main,no
+PECHS,Numaish Chowrangi,Draft Connector 093,4.25,expressway,no
+Bahadurabad,Mazar-e-Quaid,Draft Connector 094,3.95,street,no
+Gulshan-e-Iqbal,Frere Hall,Draft Connector 095,13.67,main,no
+Numaish Chowrangi,JPMC,Draft Connector 096,2.93,expressway,no
+Mazar-e-Quaid,Clifton,Draft Connector 097,10.03,street,no
+Frere Hall,Teen Talwar,Draft Connector 098,4.10,main,no
+JPMC,DHA Phase 5,Draft Connector 099,8.77,expressway,no
+Clifton,Sea View,Draft Connector 100,6.40,street,yes
+Teen Talwar,Korangi,Draft Connector 101,12.40,main,no
+DHA Phase 5,Landhi,Draft Connector 102,19.42,expressway,no
+Sea View,Malir,Draft Connector 103,24.53,street,no
+Korangi,Shah Faisal Colony,Draft Connector 104,7.73,main,no
+Landhi,Model Colony,Draft Connector 105,9.55,expressway,no
+Malir,Drigh Road,Draft Connector 106,11.10,street,no
+Shah Faisal Colony,Gulistan-e-Johar,Draft Connector 107,5.80,main,no
+Model Colony,Safoora Chowrangi,Draft Connector 108,7.17,expressway,no
+Drigh Road,University Road,Draft Connector 109,6.89,street,no
+Gulistan-e-Johar,NED University,Draft Connector 110,3.65,main,no
+Keamari,Bahadurabad,Draft Connector 111,13.86,expressway,yes
+Mithadar,Clifton,Draft Connector 112,8.02,street,no
+Jinnah Airport,Malir,Draft Connector 113,6.42,main,no
+Bahadurabad,Gulistan-e-Johar,Draft Connector 114,10.22,expressway,no
+Numaish Chowrangi,Federal B Area,Draft Connector 115,9.73,street,no
+Frere Hall,Korangi,Draft Connector 116,12.59,main,no
+Clifton,Drigh Road,Draft Connector 117,17.55,expressway,no
+Sea View,University Road,Draft Connector 118,21.26,street,no
+Landhi,Safoora Chowrangi,Draft Connector 119,16.31,main,no
+Shah Faisal Colony,Nazimabad,Draft Connector 120,15.98,expressway,no
+Gulistan-e-Johar,SITE Area,Draft Connector 121,18.49,street,no
+Federal B Area,Buffer Zone,Draft Connector 122,9.06,main,yes

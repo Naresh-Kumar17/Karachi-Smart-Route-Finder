@@ -1,12 +1,10 @@
 # How the GUI will look
 
-Built in **Qt 6 Widgets (C++)**, only after the console version works (Phase 7).
+Built in **Python with Tkinter** (the teacher allowed Python for the GUI). The algorithms and data stay in C++. We build the window only after the console version works (Phase 13).
 This is a plan. The final window can differ a little.
 
 > All place names, routes and numbers in the pictures below are examples, not real results.
 >
-> Python for the GUI is not decided. We asked the teacher. If it is allowed, the screens below stay the same;
-> only the toolkit changes.
 
 ## 1. Honest limits
 - The map is **drawn by us** from latitude/longitude: dots for places, lines for roads. It is not Google Maps and has no street tiles.
@@ -72,7 +70,7 @@ Colour is never the only signal: start/end have letters, blocked roads have dash
 1. Pick **From** and **To** from the lists.
 2. Choose **Shortest distance** or **Fastest time**, and **Dijkstra** or **A***.
 3. Press **Find route**: the route is drawn and the result bar fills in.
-4. **Click a road** on the map: a small menu offers "Block road" or "Unblock road". Press Find again to get a new route.
+4. **Right-click a road** on the map: a small menu offers "Block road" or "Unblock road". Press Find again to get a new route.
 5. Press **Compare both**: runs Dijkstra and A* on the same pair and shows the table below.
 6. Zoom with [+] / [-] or the mouse wheel. Reset view puts the whole map back.
 
@@ -118,27 +116,50 @@ The map shows no route line.
 - Nothing chosen: Find button stays disabled.
 - Data failed to load: a dialog lists the file, line and reason; the window opens empty with Find disabled.
 
-## 6. Qt pieces we will use
-| Need | Qt class |
-|------|----------|
-| Main window | `QMainWindow` |
-| Left panel | `QWidget` with `QComboBox`, `QRadioButton`, `QPushButton` |
-| Map | `QGraphicsView` + `QGraphicsScene` (items: `QGraphicsEllipseItem`, `QGraphicsLineItem`) |
-| Result bar | `QLabel` in a `QGroupBox` |
-| Compare dialog | `QDialog` with `QTableWidget` |
-| Search in the drop-down | `QCompleter` (Qt's own; our Trie is optional later) |
+## 6. Colours and type
+| Use | Colour |
+|-----|--------|
+| Window background | `#F5F7FA` |
+| Panel and cards | `#FFFFFF`, border `#DDE3EA` |
+| Map background | `#EEF2F6` |
+| Normal road | `#B8C2CC` (main roads and expressways thicker) |
+| Place | `#3A4654` |
+| Route | `#1E6FEB`, thick |
+| Start / End | `#1F9D55` / `#D64545` |
+| Blocked road | `#D64545`, dashed, with an X |
+| Text / secondary text | `#1F2933` / `#617083` |
 
-Latitude/longitude become screen x/y by scaling the min/max of all places into the map area. Latitude is flipped, because the screen y axis points down.
+Font: Segoe UI (Windows default), 11 pt for labels, 12 pt for values, 16 pt bold for the title. No custom fonts to install.
 
-## 7. Structure in code
+## 7. Tkinter pieces we will use
+| Need | Tkinter |
+|------|---------|
+| Window | `tk.Tk` |
+| Left panel | `ttk.Frame` with `ttk.Combobox` (From, To), `ttk.Radiobutton` (cost, algorithm), `ttk.Button` |
+| Map | `tk.Canvas` |
+| Result card | `ttk.Label` inside a `ttk.LabelFrame` |
+| Compare dialog | `tk.Toplevel` with `ttk.Treeview` |
+| Right-click menu on a road | `tk.Menu` |
+| Status bar | `ttk.Label` at the bottom |
+
+## 8. Drawing rules for the map
+- Latitude/longitude become canvas x/y by scaling the min and max of all places into the canvas. Flip latitude, because the canvas y axis points down.
+- Every item gets a tag: `place:7`, `road:41`, `route`. Redrawing the route means deleting the `route` tag and drawing again.
+- Thin roads are hard to click, so each road also gets an invisible 10 px wide line on top that carries the click.
+- Hover on a place or road shows a small tooltip (name, category or type and distance).
+- Animate the route with `after()` in small steps. Never use `time.sleep()`, it freezes the window.
+- Zoom with the mouse wheel by rescaling the canvas items.
+
+## 9. Structure in code
 ```
 gui/
-  MainWindow.h/.cpp     builds the window, handles buttons
-  MapView.h/.cpp        draws places, roads, route; click on road
-  CompareDialog.h/.cpp  table of Dijkstra vs A*
-  main.cpp              starts the app, loads the data, opens the window
+  main.py          window, route controls, map drawing, result and compare dialog
+  backend.py       starts the C++ program and exchanges protocol messages (see DESIGN.md section 8)
 ```
-The GUI only calls the core (`Graph`, `dijkstra`, `astar`). No algorithm code lives in `gui/`.
+Rule: **no algorithm, graph or CSV code in `gui/`.** Python only draws and calls `backend.py`. Pull requests with route logic in Python are rejected.
 
-## 8. Fallback
-If Qt is not stable by the end, the console menu in `app/` is the final screen. The core and the results are the same.
+## 10. Handling failure
+- The C++ program is missing or fails to start: a message says where it looked and how to build it. The window opens with Find disabled.
+- The C++ program stops while running: a message appears with a Restart button.
+- An answer in the wrong format: show "Unexpected answer from backend" and log the raw line. Never crash.
+- If the Python window is not stable by the end, the console menu in `app/` is the final screen. The core and the results are the same.

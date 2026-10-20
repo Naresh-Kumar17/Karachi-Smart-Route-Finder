@@ -1,59 +1,59 @@
 # Setup
 
-Follow these steps to build the C++ starter and run the Python GUI. Phase 1 is still in progress; the map data and data checker are not in the project yet.
+Get the project running on your laptop. Do this in the first week, **all three members**.
 
 ## 1. Install
-
 | Tool | Why | Check it works |
 |------|-----|----------------|
-| C++ compiler (MinGW-w64 or MSVC; GCC/Clang on Linux) | Builds the program | `g++ --version` |
-| CMake 3.16 or newer | Builds the project | `cmake --version` |
-| Git | Gets the project | `git --version` |
-| Python 3.10 or newer with Tkinter | Runs the GUI | `python --version` and `python -c "import tkinter; print('Tkinter is ready')"` |
+| C++ compiler (MinGW-w64 or MSVC; GCC/Clang on Linux) | builds the code | `g++ --version` |
+| CMake 3.16 or newer | build system | `cmake --version` |
+| Git | share the code | `git --version` |
+| Python 3.10 or newer (python.org installer, tick "Add to PATH" and keep tcl/tk) | the GUI, Phase 13 only | `python tools/gui_hello/hello.py` shows a window |
 
-Tkinter is part of Python's standard library, so no extra Python packages are needed. Some minimal Python installations may not include Tkinter; install a regular Python build that includes Tcl/Tk if the check fails.
+The python.org Windows installer includes Tkinter. On Linux, install it with `sudo apt install python3-tk`. No `pip install` is needed for the GUI.
 
 ## 2. Get the code
-
-```text
-git clone https://github.com/Naresh-Kumar17/Karachi-Smart-Route-Finder.git
-cd Karachi-Smart-Route-Finder
+```bash
+git clone <your-repo-url>
+cd karachi-route-finder
 ```
+No repo yet? Create one on GitHub, add the other two members, and push the project folder.
 
-## 3. Build and run
-
-Run these commands from the project folder:
-
-```text
+## 3. Build and test the core
+```bash
 cmake -S . -B build
 cmake --build build
-ctest --test-dir build -C Debug --output-on-failure
-build\route_finder.exe
-python gui\main.py
+ctest --test-dir build --output-on-failure
+build/data_check
 ```
-
-With MSVC, the program may be at `build\Debug\route_finder.exe`.
+Windows (cmd): use `build\data_check.exe`. If the compiler is MSVC, the exe is in `build\Debug\`.
 
 Expected output:
-
-```text
-Karachi Smart Route Finder
-Project setup is ready. Routing features are coming next.
+```
+places: 46
+roads:  122 (street 43, main 77, expressway 2)
+reachable from first place: 46 of 46
+RESULT: data looks fine
 ```
 
-## 4. Common problems
+## 4. Test the GUI toolkit (every member, once)
+```bash
+python tools/gui_hello/hello.py
+```
+A small window with a blue line must appear. If it does not, fix it now. Do not wait until Phase 13.
+On Windows the command may be `py tools\gui_hello\hello.py`.
 
+## 5. Common problems
 | Problem | Fix |
 |---------|-----|
-| `cmake` not found | Install CMake or add its `bin` folder to PATH |
-| `g++` not found | Install a C++ compiler |
-| `No module named tkinter` | Install Python with Tcl/Tk support enabled |
-| Build files are out of date | Delete only the project's `build` folder, then run the CMake commands again |
+| `cmake` not found | add the CMake `bin` folder to PATH |
+| `No module named tkinter` | reinstall Python from python.org with tcl/tk ticked, or `sudo apt install python3-tk` on Linux |
+| `data_check` says `cannot open data/places.csv` | run it from the project folder, or pass the folder: `build/data_check data` |
+| Different compiler versions give different warnings | everyone uses the same kit (MinGW or MSVC), not a mix |
+| Windows line endings in CSV | the loader accepts both; keep the header line exactly as in `DATA_NOTES.md` |
 
-## 5. Git habits
-
-- Work on a feature branch, not directly on `main`.
-- Do not commit `build/` folders; `.gitignore` excludes them.
-- Keep each commit about one meaningful change.
-- Ask the project owner before pushing or opening a pull request for a completed phase.
-- Do not edit the CSV files at the same time as someone else. Coordinate first.
+## 6. Git habits
+- Pull before you start, push when a small piece works.
+- Do not commit `build/` folders (already in `.gitignore`).
+- One feature, one commit, a message that says what changed.
+- Never edit the CSV files at the same time as someone else. Tell the group first.

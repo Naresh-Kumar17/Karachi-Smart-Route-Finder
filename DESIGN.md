@@ -5,16 +5,16 @@ How the program is built. Read this before writing code.
 ## 1. Big picture
 
 ```
-   CSV files                 core (plain C++)                         screens
+   CSV files                 core (plain C++)                          screens
  +-----------+        +---------------------------------+         +-----------------+
  | places.csv|        |  CsvLoader --> Graph <-- HashTable|        | Console menu    |
- | roads.csv | -----> |                 |                | -----> | Python GUI      |
+ | roads.csv | -----> |                 |                | -----> | Python window   |
  +-----------+        |   Dijkstra / A* (use MinHeap)    |        | (later)         |
                       |   Stack builds the final route   |        +-----------------+
                       +---------------------------------+
 ```
 
-Rule: the core contains no GUI code. The Python GUI calls the C++ core; the console and GUI use the same routing logic.
+Rule: the core is plain C++ and never knows about the GUI. The Python window only asks the core questions (see section 8). This keeps tests simple and lets us fall back to the console.
 
 ## 2. Data structures (all written by us)
 
@@ -67,7 +67,7 @@ Edge  { to, roadId }
 core/include/rf/   DynArray.h  HashTable.h  Graph.h  MinHeap.h  Stack.h  Dijkstra.h  AStar.h  CsvLoader.h  RoadType.h
 core/src/          HashTable.cpp  Graph.cpp  CsvLoader.cpp  Dijkstra.cpp  AStar.cpp  RoadType.cpp
 app/               console menu (main.cpp)
-gui/               Python Tkinter window
+gui/               Python (Tkinter) window (later)
 tests/             test programs and CSV fixtures
 data/              places.csv  roads.csv  DATA_NOTES.md
 ```
@@ -88,3 +88,31 @@ data/              places.csv  roads.csv  DATA_NOTES.md
 | A* | same worst case, usually explores far fewer places |
 | Route rebuild with stack | O(path length) |
 | Memory for adjacency list | O(V + E) |
+
+## 8. How Python and C++ talk
+The C++ program has a `--serve` mode. Python starts it **once** as a child process and sends one text line per request. C++ answers with one line (or a block of lines) and flushes its output every time.
+
+```
+Python                                                  C++ (route_cli --serve)
+  |  PLACES                                                |
+  |  ------------------------------------------------->   |
+  |  <-----------------  N, then N lines: id|name|category|lat|lon
+  |  ROADS                                                 |
+  |  <-----------------  N, then N lines: id|from|to|name|km|type|oneway|blocked
+  |  ROUTE Saddar|Clifton|distance|astar                   |
+  |  <-----------------  OK 7.9 14.2 12 Saddar;Frere Hall;Clifton   (km, minutes, explored, places)
+  |  BLOCK 41   /  UNBLOCK 41                              |
+  |  <-----------------  OK
+  |  (no route)  <-----  NONE
+  |  (bad input) <-----  ERR <reason>
+```
+
+Why this way:
+- All algorithms and all data checks stay in C++, so the DSA part is still the C++ part.
+- Python never reads the CSV files. It asks C++, so the data lives in one place.
+- Text lines are easy to test by typing into the console, without any GUI.
+
+Rules:
+- Place names in a request are sent as they are typed; C++ trims and ignores case (same hash table lookup).
+- No `|` or `;` or newline is allowed in place names. The loader should reject them so the protocol cannot break.
+- If the C++ process dies, the GUI shows a message and offers to restart it.

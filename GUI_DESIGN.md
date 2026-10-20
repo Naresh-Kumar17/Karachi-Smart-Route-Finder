@@ -1,18 +1,10 @@
 # How the GUI will look
 
-The GUI uses **Python Tkinter**, which is included with most Python installations. This navigation-style preview is built early; real route finding is connected after the C++ core is ready.
+Built in **Python with Tkinter** (the teacher allowed Python for the GUI). The algorithms and data stay in C++. We build the window only after the console version works (Phase 13).
 This is a plan. The final window can differ a little.
 
 > All place names, routes and numbers in the pictures below are examples, not real results.
 >
-The routing algorithms stay in C++. Python is only responsible for showing controls and results.
-
-## 1. Visual style
-- Use a dark, immersive navigation view with a charcoal city map, blue route line, and bright turn card.
-- Keep trip information in compact floating panels over the map.
-- Use shaded building blocks, parks, street lines, a route marker, and small map controls to suggest a 3D city view.
-- Map controls zoom and reset the schematic preview; the map can be dragged to pan.
-- All map locations, roads, and trip numbers in the starter preview are illustrative, not verified navigation data.
 
 ## 1. Honest limits
 - The map is **drawn by us** from latitude/longitude: dots for places, lines for roads. It is not Google Maps and has no street tiles.
@@ -124,24 +116,53 @@ The map shows no route line.
 - Nothing chosen: Find button stays disabled.
 - Data failed to load: a dialog lists the file, line and reason; the window opens empty with Find disabled.
 
-## 6. Python pieces we will use
-| Need | Tkinter widget |
-|------|----------|
-| Main window | `Tk` |
-| Left panel | `Frame`, `Entry`, `Combobox`, `Button` |
-| Map | `Canvas` |
-| Result bar | `Label` |
-| Compare dialog | `Toplevel` with labels or a simple table |
-| Search in the drop-down | `Combobox` text search |
+## 6. Colours and type
+| Use | Colour |
+|-----|--------|
+| Window background | `#F5F7FA` |
+| Panel and cards | `#FFFFFF`, border `#DDE3EA` |
+| Map background | `#EEF2F6` |
+| Normal road | `#B8C2CC` (main roads and expressways thicker) |
+| Place | `#3A4654` |
+| Route | `#1E6FEB`, thick |
+| Start / End | `#1F9D55` / `#D64545` |
+| Blocked road | `#D64545`, dashed, with an X |
+| Text / secondary text | `#1F2933` / `#617083` |
 
-Latitude/longitude become screen x/y by scaling the min/max of all places into the map area. Latitude is flipped, because the screen y axis points down.
+Font: Segoe UI (Windows default), 11 pt for labels, 12 pt for values, 16 pt bold for the title. No custom fonts to install.
 
-## 7. Structure in code
+## 7. Tkinter pieces we will use
+| Need | Tkinter |
+|------|---------|
+| Window | `tk.Tk` |
+| Left panel | `ttk.Frame` with `ttk.Combobox` (From, To), `ttk.Radiobutton` (cost, algorithm), `ttk.Button` |
+| Map | `tk.Canvas` |
+| Result card | `ttk.Label` inside a `ttk.LabelFrame` |
+| Compare dialog | `tk.Toplevel` with `ttk.Treeview` |
+| Right-click menu on a road | `tk.Menu` |
+| Status bar | `ttk.Label` at the bottom |
+
+## 8. Drawing rules for the map
+- Latitude/longitude become canvas x/y by scaling the min and max of all places into the canvas. Flip latitude, because the canvas y axis points down.
+- Every item gets a tag: `place:7`, `road:41`, `route`. Redrawing the route means deleting the `route` tag and drawing again.
+- Thin roads are hard to click, so each road also gets an invisible 10 px wide line on top that carries the click.
+- Hover on a place or road shows a small tooltip (name, category or type and distance).
+- Animate the route with `after()` in small steps. Never use `time.sleep()`, it freezes the window.
+- Zoom with the mouse wheel by rescaling the canvas items.
+
+## 9. Structure in code
 ```
 gui/
-  main.py               builds the window and handles buttons
+  main.py          starts the app
+  backend.py       starts the C++ program, sends one line, reads the answer (see docs/DESIGN.md section 8)
+  app.py           window, panel, result card, status bar
+  map_canvas.py    draws places, roads, route; click and hover
+  compare.py       compare dialog
 ```
-The GUI only calls the C++ core. No routing algorithm code lives in `gui/`.
+Rule: **no algorithm, graph or CSV code in `gui/`.** Python only draws and calls `backend.py`. Pull requests with route logic in Python are rejected.
 
-## 8. Fallback
-If the GUI is not stable by the end, the console menu in `app/` is the fallback. The core and results stay the same.
+## 10. Handling failure
+- The C++ program is missing or fails to start: a message says where it looked and how to build it. The window opens with Find disabled.
+- The C++ program stops while running: a message appears with a Restart button.
+- An answer in the wrong format: show "Unexpected answer from backend" and log the raw line. Never crash.
+- If the Python window is not stable by the end, the console menu in `app/` is the final screen. The core and the results are the same.

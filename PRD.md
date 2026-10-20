@@ -52,7 +52,7 @@ The route comes from Dijkstra and A*. A window draws the map and highlights the 
 ### Should have (only after the core works)
 | ID | Feature |
 |----|---------|
-| F11 | Python window: choose places, choose mode and algorithm, see the route drawn on the map |
+| F11 | Python window (Tkinter): choose places, choose mode and algorithm, see the route drawn on the map |
 | F12 | Click a road in the window to block it |
 | F13 | Results panel: distance, estimated time, number of places explored, road names on the route |
 
@@ -80,9 +80,9 @@ Trie for place-name search, BFS (fewest roads), nearest hospital, peak-hour rout
 - The data must be checked against a real map before we trust any route from it.
 
 ## 9. Non-functional requirements
-- Language: C++17 for the routing core and Python 3.10+ with Tkinter for the GUI. No GUI code inside the core.
+- Language: C++17 for the core. Python 3.10+ only for the GUI, with **no algorithm or data logic in Python**.
 - A route on this map must come back instantly (well under one second).
-- The C++ core and tests build with CMake. The Python GUI uses the standard library and has no extra package dependencies.
+- The core and tests build with CMake without Python installed.
 - The same code builds on all three team laptops (Windows).
 - Code is readable and commented where it is not obvious.
 
@@ -98,10 +98,12 @@ Trie for place-name search, BFS (fewest roads), nearest hospital, peak-hour rout
 | Risk | What it does to us | What we do |
 |------|--------------------|-----------|
 | Data is not verified | Routes look right but are made up | Split the checklist in three and finish it early |
-| Tkinter is missing from someone's Python install | GUI blocked | Check Python and Tkinter on every laptop early |
+| Python or Tkinter missing on a laptop | GUI blocked | Run `tools/gui_hello/hello.py` on every laptop in the first week |
+| Algorithm code sneaks into Python | Breaks the "DSA in C++" rule, loses marks | Reviewer rejects any pull request with route or graph logic in `gui/` |
 | A* gives a worse route than Dijkstra | Wrong result, hard to debug | Keep the "road >= straight line" rule; test A* against Dijkstra on every pair |
 | GUI takes too long | Core left unfinished | Core first. If time runs out, the console menu is the final product |
 | Optional features creep in | Nothing finished | Optional list stays closed until Must-have is done |
 
 ## 12. Open questions
+- ~~Is a Python GUI over a C++ backend allowed?~~ **Yes, the teacher gave permission.** Keep his reply (email or message) saved in the repo under `docs/`.
 - Which exact places go in the final 40-60? (Decide while verifying data.)

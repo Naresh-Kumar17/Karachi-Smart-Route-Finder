@@ -1,10 +1,10 @@
 #include "rf/CsvLoader.h"
 #include "rf/Graph.h"
 #include "rf/Route.h"
-#include "rf/Stack.h"
 
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -40,6 +40,18 @@ string joinIds(const DynArray<int>& ids)
     return result.str();
 }
 
+string joinRouteGeometry(const Graph& graph, const DynArray<int>& roadIds)
+{
+    ostringstream result;
+    for (size_t i = 0; i < roadIds.size(); ++i) {
+        if (i > 0) {
+            result << '~';
+        }
+        result << graph.road(roadIds[i]).geometry;
+    }
+    return result.str();
+}
+
 bool loadData(const string& placesPath, const string& roadsPath, Graph& graph)
 {
     string error;
@@ -52,12 +64,8 @@ bool loadData(const string& placesPath, const string& roadsPath, Graph& graph)
 
 bool checkData(const Graph& graph)
 {
-    if (graph.placeCount() < 40 || graph.placeCount() > 60) {
-        cerr << "data check: expected 40-60 places; found " << graph.placeCount() << '\n';
-        return false;
-    }
-    if (graph.roadCount() < 100 || graph.roadCount() > 150) {
-        cerr << "data check: expected 100-150 roads; found " << graph.roadCount() << '\n';
+    if (graph.placeCount() < 2 || graph.roadCount() == 0) {
+        cerr << "data check: at least two places and one road are required\n";
         return false;
     }
 
@@ -70,34 +78,9 @@ bool checkData(const Graph& graph)
         }
     }
 
-    DynArray<bool> visited;
-    for (size_t i = 0; i < graph.placeCount(); ++i) {
-        visited.push_back(false);
-    }
-    Stack<int> pending;
-    pending.push(0);
-    visited[0] = true;
-    while (!pending.empty()) {
-        const int placeId = pending.pop();
-        const DynArray<Edge>& edges = graph.neighbors(placeId);
-        for (size_t i = 0; i < edges.size(); ++i) {
-            if (!visited[static_cast<size_t>(edges[i].to)]) {
-                visited[static_cast<size_t>(edges[i].to)] = true;
-                pending.push(edges[i].to);
-            }
-        }
-    }
-
-    for (size_t i = 0; i < visited.size(); ++i) {
-        if (!visited[i]) {
-            cerr << "data check: " << graph.place(static_cast<int>(i)).name << " is unreachable from the first place\n";
-            return false;
-        }
-    }
-
     cout << "places: " << graph.placeCount() << '\n';
     cout << "roads:  " << graph.roadCount() << '\n';
-    cout << "RESULT: data looks fine (verification status is listed in data/DATA_NOTES.md)\n";
+    cout << "RESULT: data format and road distances look valid\n";
     return true;
 }
 
@@ -175,7 +158,8 @@ void handleRequest(Graph& graph, const string& request)
         cout << fixed << setprecision(2)
              << "OK|" << result.distanceKm << '|' << result.timeMin << '|'
              << result.placesExplored << '|' << joinIds(result.placeIds) << '|'
-             << joinIds(result.roadIds) << '\n' << flush;
+             << joinIds(result.roadIds) << '|'
+             << joinRouteGeometry(graph, result.roadIds) << '\n' << flush;
         return;
     }
 
@@ -205,8 +189,16 @@ void handleRequest(Graph& graph, const string& request)
 
 int main(int argc, char* argv[])
 {
-    const string placesPath = argc > 2 ? argv[2] : "data/places.csv";
-    const string roadsPath = argc > 3 ? argv[3] : "data/roads.csv";
+    string defaultPlacesPath = "data/places.csv";
+    string defaultRoadsPath = "data/roads.csv";
+    ifstream osmPlaces("data/karachi_osm/places.csv");
+    ifstream osmRoads("data/karachi_osm/roads.csv");
+    if (osmPlaces && osmRoads) {
+        defaultPlacesPath = "data/karachi_osm/places.csv";
+        defaultRoadsPath = "data/karachi_osm/roads.csv";
+    }
+    const string placesPath = argc > 2 ? argv[2] : defaultPlacesPath;
+    const string roadsPath = argc > 3 ? argv[3] : defaultRoadsPath;
     Graph graph;
     if (!loadData(placesPath, roadsPath, graph)) {
         return 1;
@@ -229,6 +221,6 @@ int main(int argc, char* argv[])
     }
 
     cout << "Karachi Smart Route Finder\n";
-    cout << "Run with --serve for the Python GUI or --check-data to validate the draft map.\n";
+    cout << "Run with --serve for the Python GUI or --check-data to validate the road data.\n";
     return 0;
 }

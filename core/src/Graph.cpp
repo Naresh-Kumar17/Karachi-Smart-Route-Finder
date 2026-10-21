@@ -25,7 +25,8 @@ int Graph::addRoad(const std::string& fromName,
                    const std::string& roadName,
                    double distanceKm,
                    RoadType type,
-                   bool oneWay)
+                   bool oneWay,
+                   const std::string& geometry)
 {
     int fromId = -1;
     int toId = -1;
@@ -39,6 +40,7 @@ int Graph::addRoad(const std::string& fromName,
     newRoad.from = fromId;
     newRoad.to = toId;
     newRoad.name = roadName;
+    newRoad.geometry = geometry;
     newRoad.distanceKm = distanceKm;
     newRoad.timeMin = distanceKm / roadSpeedKmh(type) * 60.0;
     newRoad.type = type;

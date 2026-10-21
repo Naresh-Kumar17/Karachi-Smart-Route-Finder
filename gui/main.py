@@ -29,8 +29,11 @@ class RouteFinderApp:
 
         self.backend = None
         self.places = []
+        self.selectable_places = []
+        self.selectable_place_names = set()
         self.roads = []
         self.place_by_id = {}
+        self.place_id_by_name = {}
         self.road_by_id = {}
         self.route_result = None
         self.blocked_ids = []
@@ -395,7 +398,7 @@ class RouteFinderApp:
 
         self.show_links = ttk.Checkbutton(
             footer,
-            text="Show demo road links",
+            text="Show road segments",
             variable=self.show_links_var,
             command=self._show_road_links,
         )
@@ -503,8 +506,13 @@ class RouteFinderApp:
             return
 
         self.place_by_id = {place.id: place for place in self.places}
+        self.place_id_by_name = {place.name: place.id for place in self.places}
         self.road_by_id = {road.id: road for road in self.roads}
-        place_names = [place.name for place in self.places]
+        self.selectable_places = [
+            place for place in self.places if place.category.casefold() != "junction"
+        ]
+        place_names = [place.name for place in self.selectable_places]
+        self.selectable_place_names = set(place_names)
         self.start_box.configure(values=place_names)
         self.end_box.configure(values=place_names)
         if place_names:
@@ -512,14 +520,19 @@ class RouteFinderApp:
             self.end_var.set(
                 self._default_place(place_names, "Jinnah Airport", min(1, len(place_names) - 1))
             )
-        self.map_view.set_data(self.places, self.roads)
+        self.map_view.set_data(self.places, self.roads, self.backend.uses_osm_data)
         self._update_map_selection()
         self.engine_badge.configure(text="  C++ ENGINE READY  ", fg=COLORS["green"])
         self.restart_button.configure(state="disabled")
         self._toggle_road_controls()
-        self._set_status(
-            f"Ready · {len(self.places)} locations loaded · map links are demo data"
-        )
+        if self.backend.uses_osm_data:
+            message = (
+                f"Ready · {len(place_names)} destinations · OpenStreetMap road data · "
+                "no live traffic"
+            )
+        else:
+            message = f"Ready · {len(place_names)} locations · draft road data"
+        self._set_status(message)
         self._update_action_states()
 
     def _default_place(self, names, desired, fallback):
@@ -530,14 +543,16 @@ class RouteFinderApp:
 
     def _filter_places(self, box, variable):
         query = variable.get().strip().casefold()
-        names = [place.name for place in self.places]
+        names = [place.name for place in self.selectable_places]
         box.configure(values=[name for name in names if query in name.casefold()] if query else names)
         self._update_map_selection()
         self._update_action_states()
 
     def _selected_places_valid(self):
-        names = {place.name for place in self.places}
-        return self.start_var.get() in names and self.end_var.get() in names
+        return (
+            self.start_var.get() in self.selectable_place_names
+            and self.end_var.get() in self.selectable_place_names
+        )
 
     def _selection_changed(self, event=None):
         self._update_map_selection()
@@ -546,14 +561,8 @@ class RouteFinderApp:
     def _update_map_selection(self):
         if not hasattr(self, "map_view"):
             return
-        start = next(
-            (place.id for place in self.places if place.name == self.start_var.get()),
-            None,
-        )
-        end = next(
-            (place.id for place in self.places if place.name == self.end_var.get()),
-            None,
-        )
+        start = self.place_id_by_name.get(self.start_var.get())
+        end = self.place_id_by_name.get(self.end_var.get())
         self.map_view.set_selection(start, end)
 
     def _update_action_states(self):
@@ -593,13 +602,13 @@ class RouteFinderApp:
             self._show_empty_directions(
                 f"No route found from {self.start_var.get()} to {self.end_var.get()}."
             )
-            self._set_status("No route found. Reopen a blocked demo road and try again.")
+            self._set_status("No route found. Reopen a blocked road and try again.")
             self._update_action_states()
             return
 
         self.distance_value.configure(text=f"{result.distance_km:.1f} km")
         self.time_value.configure(text=f"~{result.time_min:.0f} min")
-        self.explored_label.configure(text=f"{result.explored} places explored")
+        self.explored_label.configure(text=f"{result.explored} road nodes explored")
         self._show_directions(result)
         self._set_status("Route calculated using the C++ routing engine.")
         self._update_action_states()
@@ -636,56 +645,78 @@ class RouteFinderApp:
     def _show_directions(self, route):
         for child in self.direction_list.winfo_children():
             child.destroy()
-        if len(route.place_ids) == 1:
-            ids = list(route.place_ids)
-        else:
-            ids = list(route.place_ids)
-        for index, place_id in enumerate(ids):
-            place = self.place_by_id[place_id]
-            row = tk.Frame(self.direction_list, background=COLORS["surface"])
-            row.pack(fill="x", pady=2)
-            color = COLORS["green"] if index == 0 else COLORS["red"] if index == len(ids) - 1 else "#A2B0AA"
-            marker = tk.Canvas(
-                row,
-                width=24,
-                height=34,
-                background=COLORS["surface"],
-                highlightthickness=0,
+        if not route.place_ids:
+            self._show_empty_directions()
+            return
+
+        start = self.place_by_id[route.place_ids[0]]
+        destination = self.place_by_id[route.place_ids[-1]]
+        self._add_direction_row("Start", start.name, COLORS["green"], bold=True)
+
+        road_groups = []
+        for road_id in route.road_ids:
+            road = self.road_by_id.get(road_id)
+            if road is None:
+                continue
+            if road_groups and road_groups[-1]["name"] == road.name:
+                road_groups[-1]["distance"] += road.distance_km
+            else:
+                road_groups.append({"name": road.name, "distance": road.distance_km})
+
+        if not road_groups:
+            self._add_direction_row(
+                "You are already at this location",
+                "",
+                "#A2B0AA",
             )
-            marker.pack(side="left", padx=(3, 9))
-            marker.create_line(12, 0, 12, 34, fill=COLORS["border"], width=2)
-            marker.create_oval(6, 8, 18, 20, fill=color, outline=COLORS["surface"], width=2)
+        else:
+            for group in road_groups:
+                if group["name"].startswith("Unnamed "):
+                    title = f"Continue via local {group['name'][8:]} segments"
+                else:
+                    title = f"Continue via {group['name']}"
+                self._add_direction_row(
+                    title,
+                    f"{group['distance']:.1f} km",
+                    "#A2B0AA",
+                )
+
+        self._add_direction_row("Arrive", destination.name, COLORS["red"], bold=True)
+        self._update_direction_scroll()
+
+    def _add_direction_row(self, title, detail, color, bold=False):
+        row = tk.Frame(self.direction_list, background=COLORS["surface"])
+        row.pack(fill="x", pady=3)
+        marker = tk.Canvas(
+            row,
+            width=24,
+            height=32,
+            background=COLORS["surface"],
+            highlightthickness=0,
+        )
+        marker.pack(side="left", padx=(3, 9))
+        marker.create_line(12, 0, 12, 32, fill=COLORS["border"], width=2)
+        marker.create_oval(6, 8, 18, 20, fill=color, outline=COLORS["surface"], width=2)
+
+        text = tk.Frame(row, background=COLORS["surface"])
+        text.pack(side="left", fill="x", expand=True)
+        tk.Label(
+            text,
+            text=title,
+            background=COLORS["surface"],
+            foreground=COLORS["text"],
+            anchor="w",
+            font=("Segoe UI", 9, "bold" if bold else "normal"),
+        ).pack(anchor="w")
+        if detail:
             tk.Label(
-                row,
-                text=place.name,
-                background=COLORS["surface"],
-                foreground=COLORS["text"],
-                anchor="w",
-                font=("Segoe UI", 9, "bold" if index in (0, len(ids) - 1) else "normal"),
-            ).pack(side="left", fill="x", expand=True)
-            label = "Start here" if index == 0 else "Arrive at destination" if index == len(ids) - 1 else "Continue"
-            tk.Label(
-                row,
-                text=label,
+                text,
+                text=detail,
                 background=COLORS["surface"],
                 foreground=COLORS["muted"],
                 anchor="w",
                 font=("Segoe UI", 8),
-            ).pack(side="left", padx=(5, 0))
-            if index > 0:
-                road_id = route.road_ids[index - 1]
-                road = self.road_by_id.get(road_id)
-                if road is not None:
-                    detail = tk.Label(
-                        self.direction_list,
-                        text=f"Continue via {road.name} · {road.distance_km:.1f} km",
-                        background=COLORS["surface"],
-                        foreground=COLORS["muted"],
-                        anchor="w",
-                        font=("Segoe UI", 8),
-                    )
-                    detail.pack(fill="x", padx=(36, 4), pady=(0, 5))
-        self._update_direction_scroll()
+            ).pack(anchor="w")
 
     def _update_direction_scroll(self, event=None):
         self.direction_canvas.configure(scrollregion=self.direction_canvas.bbox("all"))
@@ -729,7 +760,7 @@ class RouteFinderApp:
             ("algorithm", "Algorithm", 105),
             ("distance", "Distance", 100),
             ("time", "Est. time", 100),
-            ("explored", "Places explored", 120),
+            ("explored", "Nodes explored", 120),
         ):
             table.heading(name, text=label)
             table.column(name, width=width, anchor="center")
@@ -749,7 +780,7 @@ class RouteFinderApp:
         road = self.roads[road_id]
         menu = tk.Menu(self.root, tearoff=False)
         menu.add_command(
-            label="Unblock demo road" if road.blocked else "Block demo road",
+            label="Unblock road" if road.blocked else "Block road",
             command=lambda: self._set_road_blocked(road_id, not road.blocked),
         )
         menu.tk_popup(event.x_root, event.y_root)
@@ -763,12 +794,16 @@ class RouteFinderApp:
         except (BackendError, BackendProtocolError) as error:
             self._handle_backend_error(error)
             return
-        self.map_view.set_data(self.places, self.roads)
+        self.map_view.set_data(
+            self.places,
+            self.roads,
+            self.backend.uses_osm_data,
+        )
         self.road_by_id = {road.id: road for road in self.roads}
         self.map_view.set_draft_links_visible(self.show_links_var.get())
         self._refresh_blocked_roads()
         self._clear_route()
-        self._set_status("Demo road status updated. Find a new route to recalculate.")
+        self._set_status("Road status updated. Find a new route to recalculate.")
 
     def _refresh_blocked_roads(self):
         self.blocked_list.delete(0, "end")

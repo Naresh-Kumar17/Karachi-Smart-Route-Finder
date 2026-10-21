@@ -22,6 +22,7 @@ struct Road {
     int from;
     int to;
     std::string name;
+    std::string geometry;
     double distanceKm;
     double timeMin;
     RoadType type;
@@ -42,7 +43,8 @@ public:
                 const std::string& roadName,
                 double distanceKm,
                 RoadType type,
-                bool oneWay);
+                bool oneWay,
+                const std::string& geometry = "");
     bool findPlace(const std::string& name, int& id) const;
     bool setRoadBlocked(int roadId, bool blocked);
 

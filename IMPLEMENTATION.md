@@ -158,7 +158,7 @@ No algorithm code in Python. The window only draws and talks to the C++ program.
 
 ## Rules
 - Test before you open a pull request. Tests pass on your laptop.
-- Do not change the CSV format without updating `data/DATA_NOTES.md` and the loader in the same pull request.
-- Do not trust a route made from unverified data.
+- Do not change the CSV format without updating the loader and related data documentation.
+- OSM-derived roads do not include live traffic or every driving restriction; do not use demo routes for safety-critical navigation.
 - No route, graph or CSV logic in Python. Reviewers reject it.
 - If the schedule slips, drop the Optional list first, then Phase 13 (the Python window). The console menu is a complete project.

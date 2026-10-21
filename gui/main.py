@@ -1,27 +1,21 @@
 import tkinter as tk
-import math
 from tkinter import ttk
 
 from backend import BackendError, BackendProtocolError, RouteBackend
+from osm_map import OpenStreetMapCanvas
 
 
 COLORS = {
-    "window": "#F5F7FA",
-    "panel": "#FFFFFF",
-    "map": "#EEF2F6",
-    "road": "#B8C2CC",
-    "place": "#3A4654",
-    "route": "#1E6FEB",
-    "start": "#1F9D55",
-    "end": "#D64545",
-    "blocked": "#D64545",
-    "text": "#1F2933",
-    "secondary": "#617083",
-    "border": "#DDE3EA",
-    "button": "#1E6FEB",
-    "button_hover": "#1558C0",
-    "warning": "#FFF1D6",
-    "warning_text": "#805500",
+    "background": "#F1F5F3",
+    "surface": "#FFFFFF",
+    "surface_alt": "#F7F9F8",
+    "green": "#13865C",
+    "green_hover": "#0F704C",
+    "green_light": "#E5F4ED",
+    "text": "#1E2A26",
+    "muted": "#718079",
+    "border": "#E2E9E5",
+    "red": "#D94F4F",
 }
 
 
@@ -29,402 +23,471 @@ class RouteFinderApp:
     def __init__(self, root):
         self.root = root
         self.root.title("Karachi Smart Route Finder")
-        self.root.geometry("1280x820")
-        self.root.minsize(900, 650)
-        self.root.configure(background=COLORS["window"])
+        self.root.geometry("1440x900")
+        self.root.minsize(980, 700)
+        self.root.configure(background=COLORS["background"])
 
         self.backend = None
         self.places = []
         self.roads = []
         self.place_by_id = {}
+        self.road_by_id = {}
         self.route_result = None
-        self.route_algorithm = ""
         self.blocked_ids = []
-        self.road_coords = {}
-        self.map_zoom = 1.0
-        self.map_offset_x = 0.0
-        self.map_offset_y = 0.0
-        self.pan_start = None
-        self.tooltip = None
-        self.tooltip_after_id = None
-        self.route_after_id = None
-
+        self.status_var = tk.StringVar(value="Connecting to the C++ route engine…")
         self.start_var = tk.StringVar()
         self.end_var = tk.StringVar()
         self.mode_var = tk.StringVar(value="distance")
         self.algorithm_var = tk.StringVar(value="dijkstra")
-        self.status_var = tk.StringVar(value="Starting C++ route engine...")
+        self.show_links_var = tk.BooleanVar(value=False)
+        self.mode_var.trace_add("write", self._update_route_button_text)
 
-        self._set_styles()
+        self._configure_styles()
         self._create_header()
-        self._create_layout()
+        self._create_main_content()
         self._create_status_bar()
         self._start_backend()
-
         self.root.protocol("WM_DELETE_WINDOW", self._close)
 
-    def _set_styles(self):
+    def _configure_styles(self):
         style = ttk.Style()
         style.theme_use("clam")
-        style.configure(
-            "TFrame",
-            background=COLORS["window"],
-        )
-        style.configure(
-            "Card.TFrame",
-            background=COLORS["panel"],
-        )
+        style.configure("TFrame", background=COLORS["background"])
+        style.configure("Card.TFrame", background=COLORS["surface"])
         style.configure(
             "TLabel",
-            background=COLORS["window"],
+            background=COLORS["background"],
             foreground=COLORS["text"],
             font=("Segoe UI", 9),
         )
         style.configure(
             "Card.TLabel",
-            background=COLORS["panel"],
+            background=COLORS["surface"],
             foreground=COLORS["text"],
+            font=("Segoe UI", 9),
         )
         style.configure(
-            "Title.TLabel",
-            background=COLORS["panel"],
+            "Muted.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["muted"],
+            font=("Segoe UI", 8),
+        )
+        style.configure(
+            "Brand.TLabel",
+            background=COLORS["surface"],
             foreground=COLORS["text"],
-            font=("Segoe UI", 15, "bold"),
+            font=("Segoe UI", 14, "bold"),
         )
         style.configure(
             "Section.TLabel",
-            background=COLORS["panel"],
+            background=COLORS["surface"],
             foreground=COLORS["text"],
             font=("Segoe UI", 10, "bold"),
         )
         style.configure(
-            "Muted.TLabel",
-            background=COLORS["panel"],
-            foreground=COLORS["secondary"],
-            font=("Segoe UI", 8),
+            "Metric.TLabel",
+            background=COLORS["surface"],
+            foreground=COLORS["text"],
+            font=("Segoe UI", 18, "bold"),
         )
         style.configure(
             "TButton",
             font=("Segoe UI", 9, "bold"),
-            padding=(10, 7),
-            borderwidth=1,
+            padding=(10, 8),
+            borderwidth=0,
+        )
+        style.configure(
+            "Primary.TButton",
+            background=COLORS["green"],
+            foreground="#FFFFFF",
         )
         style.map(
             "Primary.TButton",
-            background=[("disabled", "#AAB6C4"), ("active", COLORS["button_hover"]), ("!disabled", COLORS["button"])],
-            foreground=[("disabled", "#F5F7FA"), ("!disabled", "#FFFFFF")],
+            background=[("disabled", "#A8C7B8"), ("active", COLORS["green_hover"]), ("!disabled", COLORS["green"])],
+            foreground=[("disabled", "#F6FAF8"), ("!disabled", "#FFFFFF")],
         )
         style.configure(
-            "Primary.TButton",
-            background=COLORS["button"],
-            foreground="#FFFFFF",
+            "Secondary.TButton",
+            background=COLORS["surface_alt"],
+            foreground=COLORS["text"],
+        )
+        style.map(
+            "Secondary.TButton",
+            background=[("active", "#EAF0ED"), ("!disabled", COLORS["surface_alt"])],
         )
         style.configure(
             "TCombobox",
-            padding=5,
+            padding=(8, 9),
             fieldbackground="#FFFFFF",
             foreground=COLORS["text"],
+            arrowcolor=COLORS["muted"],
         )
         style.configure(
-            "Treeview",
-            rowheight=25,
+            "Location.TCombobox",
+            padding=(8, 5),
+            fieldbackground="#FFFFFF",
+            foreground=COLORS["text"],
+            arrowcolor=COLORS["muted"],
+        )
+        style.configure(
+            "TRadiobutton",
+            background=COLORS["surface"],
+            foreground=COLORS["text"],
             font=("Segoe UI", 9),
         )
-        style.configure(
-            "Treeview.Heading",
-            font=("Segoe UI", 9, "bold"),
-        )
+        style.map("TRadiobutton", foreground=[("selected", COLORS["green"])])
+        style.configure("Treeview", rowheight=28, font=("Segoe UI", 9))
+        style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"))
 
     def _create_header(self):
-        header = ttk.Frame(self.root, style="Card.TFrame", padding=(18, 10))
-        header.pack(fill="x", padx=15, pady=(12, 0))
-
-        ttk.Label(
-            header,
-            text="Karachi Smart Route Finder",
-            style="Title.TLabel",
-        ).pack(side="left")
-
-        self.engine_badge = ttk.Label(
-            header,
-            text="ENGINE STARTING",
-            style="Muted.TLabel",
+        header = tk.Frame(
+            self.root,
+            bg=COLORS["surface"],
+            height=66,
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
         )
-        self.engine_badge.pack(side="right")
+        header.pack(fill="x")
+        header.pack_propagate(False)
 
-    def _create_layout(self):
-        body = ttk.Frame(self.root, padding=(15, 12, 15, 10))
-        body.pack(fill="both", expand=True)
-        body.columnconfigure(1, weight=1)
-        body.rowconfigure(0, weight=1)
-
-        self.left_panel = ttk.Frame(body, width=265)
-        self.left_panel.grid(row=0, column=0, sticky="nsw", padx=(0, 12))
-        self.left_panel.grid_propagate(False)
-        self.left_panel.rowconfigure(1, weight=1)
-
-        self._create_route_controls(self.left_panel)
-        self._create_blocked_roads_panel(self.left_panel)
-
-        right_side = ttk.Frame(body)
-        right_side.grid(row=0, column=1, sticky="nsew")
-        right_side.columnconfigure(0, weight=1)
-        right_side.rowconfigure(0, weight=1)
-
-        self._create_map(right_side)
-        self._create_result_panel(right_side)
-
-    def _create_route_controls(self, parent):
-        panel = ttk.LabelFrame(parent, text="Find a route", padding=12)
-        panel.grid(row=0, column=0, sticky="new", pady=(0, 10))
-        panel.columnconfigure(0, weight=1)
-
-        ttk.Label(
-            panel,
-            text="Pick two places in Karachi",
-            style="Muted.TLabel",
-        ).grid(row=0, column=0, sticky="w", pady=(0, 10))
-
-        ttk.Label(panel, text="From", style="Card.TLabel").grid(row=1, column=0, sticky="w")
-        self.start_box = ttk.Combobox(
-            panel,
-            textvariable=self.start_var,
-            state="normal",
+        logo = tk.Label(
+            header,
+            text="K",
+            bg=COLORS["green"],
+            fg="#FFFFFF",
+            font=("Segoe UI", 15, "bold"),
+            width=2,
+            height=1,
         )
-        self.start_box.grid(row=2, column=0, sticky="ew", pady=(3, 9))
-        self.start_box.bind("<<ComboboxSelected>>", self._selection_changed)
+        logo.pack(side="left", padx=(22, 11), pady=12)
+
+        identity = tk.Frame(header, background=COLORS["surface"])
+        identity.pack(side="left", pady=10)
+        ttk.Label(identity, text="Karachi Route Finder", style="Brand.TLabel").pack(anchor="w")
+        tk.Label(
+            identity,
+            text="SMART CITY NAVIGATION",
+            bg=COLORS["surface"],
+            fg=COLORS["muted"],
+            font=("Segoe UI", 7, "bold"),
+        ).pack(anchor="w", pady=(1, 0))
+
+        self.engine_badge = tk.Label(
+            header,
+            text="  ENGINE CONNECTING  ",
+            bg="#F0F4F1",
+            fg=COLORS["muted"],
+            font=("Segoe UI", 8, "bold"),
+        )
+        self.engine_badge.pack(side="right", padx=22)
+
+    def _create_main_content(self):
+        content = tk.Frame(self.root, background=COLORS["background"])
+        content.pack(fill="both", expand=True, padx=18, pady=16)
+        content.grid_rowconfigure(0, weight=1)
+        content.grid_columnconfigure(1, weight=1)
+
+        self.sidebar = tk.Frame(
+            content,
+            width=354,
+            background=COLORS["surface"],
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
+        )
+        self.sidebar.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
+        self.sidebar.grid_propagate(False)
+        self.sidebar.grid_propagate(False)
+        self.sidebar.grid_rowconfigure(2, weight=1)
+        self._create_search_card(self.sidebar)
+        self._create_route_summary(self.sidebar)
+        self._create_directions(self.sidebar)
+        self._create_sidebar_footer(self.sidebar)
+
+        map_shell = tk.Frame(
+            content,
+            background=COLORS["surface"],
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
+        )
+        map_shell.grid(row=0, column=1, sticky="nsew")
+        map_shell.grid_rowconfigure(0, weight=1)
+        map_shell.grid_columnconfigure(0, weight=1)
+
+        self.map_view = OpenStreetMapCanvas(
+            map_shell,
+            on_status=self._set_status,
+            on_road_menu=self._show_road_menu,
+        )
+        self.map_view.grid(row=0, column=0, sticky="nsew", padx=1, pady=1)
+        self._add_map_overlay(map_shell)
+
+    def _create_search_card(self, parent):
+        card = tk.Frame(parent, background=COLORS["surface"])
+        card.grid(row=0, column=0, sticky="ew", padx=20, pady=(10, 4))
+        card.grid_columnconfigure(0, weight=1)
+
+        ttk.Label(card, text="Plan your trip", style="Section.TLabel").grid(
+            row=0, column=0, sticky="w"
+        )
+        self.start_box = self._location_field(card, "STARTING POINT", self.start_var, 2)
+        self.end_box = self._location_field(card, "DESTINATION", self.end_var, 4)
         self.start_box.bind(
             "<KeyRelease>",
             lambda event: self._filter_places(self.start_box, self.start_var),
         )
-
-        ttk.Label(panel, text="To", style="Card.TLabel").grid(row=3, column=0, sticky="w")
-        self.end_box = ttk.Combobox(
-            panel,
-            textvariable=self.end_var,
-            state="normal",
-        )
-        self.end_box.grid(row=4, column=0, sticky="ew", pady=(3, 11))
-        self.end_box.bind("<<ComboboxSelected>>", self._selection_changed)
         self.end_box.bind(
             "<KeyRelease>",
             lambda event: self._filter_places(self.end_box, self.end_var),
         )
+        self.start_box.bind("<<ComboboxSelected>>", self._selection_changed)
+        self.end_box.bind("<<ComboboxSelected>>", self._selection_changed)
 
-        ttk.Label(panel, text="Cost", style="Card.TLabel").grid(row=5, column=0, sticky="w")
-        cost_frame = ttk.Frame(panel, style="Card.TFrame")
-        cost_frame.grid(row=6, column=0, sticky="ew")
+        ttk.Label(card, text="ROUTE PREFERENCE", style="Muted.TLabel").grid(
+            row=6, column=0, sticky="w", pady=(8, 4)
+        )
+        preference = tk.Frame(card, background=COLORS["surface_alt"], padx=8, pady=7)
+        preference.grid(row=7, column=0, sticky="ew")
         ttk.Radiobutton(
-            cost_frame,
-            text="Shortest distance",
+            preference,
+            text="Shortest",
             variable=self.mode_var,
             value="distance",
-        ).pack(anchor="w", pady=(2, 1))
+        ).pack(side="left", padx=(2, 8))
         ttk.Radiobutton(
-            cost_frame,
-            text="Fastest time",
+            preference,
+            text="Fastest",
             variable=self.mode_var,
             value="time",
-        ).pack(anchor="w", pady=(1, 6))
-
-        ttk.Label(panel, text="Algorithm", style="Card.TLabel").grid(row=7, column=0, sticky="w")
-        algorithm_frame = ttk.Frame(panel, style="Card.TFrame")
-        algorithm_frame.grid(row=8, column=0, sticky="ew")
-        ttk.Radiobutton(
-            algorithm_frame,
-            text="Dijkstra",
-            variable=self.algorithm_var,
-            value="dijkstra",
-        ).pack(anchor="w", pady=(2, 1))
-        ttk.Radiobutton(
-            algorithm_frame,
-            text="A*",
-            variable=self.algorithm_var,
-            value="astar",
-        ).pack(anchor="w", pady=(1, 6))
+        ).pack(side="left", padx=8)
+        self.algorithm_box = ttk.Combobox(
+            preference,
+            textvariable=self.algorithm_var,
+            values=("dijkstra", "astar"),
+            state="readonly",
+            width=9,
+        )
+        self.algorithm_box.pack(side="right", padx=3)
 
         self.find_button = ttk.Button(
-            panel,
-            text="Find route",
+            card,
+            text="Find Shortest Route",
             style="Primary.TButton",
             command=self._find_route,
             state="disabled",
         )
-        self.find_button.grid(row=9, column=0, sticky="ew", pady=(4, 5))
+        self.find_button.grid(row=8, column=0, sticky="ew", pady=(9, 5))
+        self.clear_button = ttk.Button(
+            card,
+            text="Clear Route",
+            style="Secondary.TButton",
+            command=self._clear_route,
+        )
+        self.clear_button.grid(row=9, column=0, sticky="ew")
 
+    def _location_field(self, parent, caption, variable, row):
+        label = ttk.Label(parent, text=caption, style="Muted.TLabel")
+        label.grid(row=row, column=0, sticky="w", pady=(0, 5))
+        box = ttk.Combobox(
+            parent,
+            textvariable=variable,
+            state="normal",
+            style="Location.TCombobox",
+            font=("Segoe UI", 10),
+        )
+        box.grid(row=row + 1, column=0, sticky="ew")
+        return box
+
+    def _create_route_summary(self, parent):
+        self.summary_card = tk.Frame(
+            parent,
+            background=COLORS["green_light"],
+            highlightthickness=1,
+            highlightbackground="#D5EADF",
+        )
+        self.summary_card.grid(row=1, column=0, sticky="ew", padx=20, pady=(4, 5))
+        self.summary_card.grid_columnconfigure(0, weight=1)
+        self.summary_card.grid_columnconfigure(1, weight=1)
+
+        distance_box = tk.Frame(self.summary_card, background=COLORS["green_light"])
+        distance_box.grid(row=0, column=0, sticky="w", padx=(13, 8), pady=8)
+        time_box = tk.Frame(self.summary_card, background=COLORS["green_light"])
+        time_box.grid(row=0, column=1, sticky="w", padx=8, pady=8)
+
+        self.distance_value = tk.Label(
+            distance_box,
+            text="—",
+            bg=COLORS["green_light"],
+            fg=COLORS["green"],
+            font=("Segoe UI", 17, "bold"),
+        )
+        self.distance_value.pack(anchor="w")
+        tk.Label(
+            distance_box,
+            text="TOTAL DISTANCE",
+            bg=COLORS["green_light"],
+            fg=COLORS["muted"],
+            font=("Segoe UI", 7, "bold"),
+        ).pack(anchor="w")
+        self.time_value = tk.Label(
+            time_box,
+            text="—",
+            bg=COLORS["green_light"],
+            fg=COLORS["green"],
+            font=("Segoe UI", 17, "bold"),
+        )
+        self.time_value.pack(anchor="w")
+        tk.Label(
+            time_box,
+            text="EST. TRAVEL TIME",
+            bg=COLORS["green_light"],
+            fg=COLORS["muted"],
+            font=("Segoe UI", 7, "bold"),
+        ).pack(anchor="w")
+
+    def _create_directions(self, parent):
+        directions = tk.Frame(parent, background=COLORS["surface"])
+        directions.grid(row=2, column=0, sticky="nsew", padx=20, pady=(3, 5))
+        directions.grid_rowconfigure(1, weight=1)
+        directions.grid_columnconfigure(0, weight=1)
+        title_row = tk.Frame(directions, background=COLORS["surface"])
+        title_row.grid(row=0, column=0, sticky="ew", pady=(5, 8))
+        ttk.Label(title_row, text="Route directions", style="Section.TLabel").pack(side="left")
         self.compare_button = ttk.Button(
-            panel,
-            text="Compare both",
+            title_row,
+            text="Compare",
+            style="Secondary.TButton",
             command=self._compare_routes,
             state="disabled",
+            padding=(7, 4),
         )
-        self.compare_button.grid(row=10, column=0, sticky="ew")
+        self.compare_button.pack(side="right")
+        self.explored_label = ttk.Label(title_row, text="", style="Muted.TLabel")
+        self.explored_label.pack(side="right", padx=(0, 8))
 
-        self.restart_button = ttk.Button(
-            panel,
-            text="Restart C++ engine",
-            command=self._start_backend,
-            state="disabled",
+        self.direction_canvas = tk.Canvas(
+            directions,
+            width=1,
+            background=COLORS["surface"],
+            highlightthickness=0,
+            borderwidth=0,
         )
-        self.restart_button.grid(row=11, column=0, sticky="ew", pady=(8, 0))
+        self.direction_scroll = ttk.Scrollbar(
+            directions,
+            orient="vertical",
+            command=self.direction_canvas.yview,
+        )
+        self.direction_canvas.configure(yscrollcommand=self.direction_scroll.set)
+        self.direction_canvas.grid(row=1, column=0, sticky="nsew")
+        self.direction_scroll.grid(row=1, column=1, sticky="ns")
 
-    def _create_blocked_roads_panel(self, parent):
-        panel = ttk.LabelFrame(parent, text="Blocked roads", padding=10)
-        panel.grid(row=1, column=0, sticky="nsew")
-        panel.columnconfigure(0, weight=1)
-        panel.rowconfigure(1, weight=1)
+        self.direction_list = tk.Frame(self.direction_canvas, background=COLORS["surface"])
+        self.direction_window = self.direction_canvas.create_window(
+            (0, 0), window=self.direction_list, anchor="nw"
+        )
+        self.direction_list.bind("<Configure>", self._update_direction_scroll)
+        self.direction_canvas.bind("<Configure>", self._resize_direction_list)
+        self._show_empty_directions()
 
-        ttk.Label(
-            panel,
-            text="Right-click a road on the map to block or reopen it.",
+    def _create_sidebar_footer(self, parent):
+        footer = tk.Frame(parent, background=COLORS["surface"], padx=20, pady=8)
+        footer.grid(row=3, column=0, sticky="sew")
+        tk.Frame(footer, height=1, background=COLORS["border"]).pack(fill="x", pady=(0, 10))
+
+        self.show_links = ttk.Checkbutton(
+            footer,
+            text="Show demo road links",
+            variable=self.show_links_var,
+            command=self._show_road_links,
+        )
+        self.show_links.pack(anchor="w")
+
+        blocked_row = tk.Frame(footer, background=COLORS["surface"])
+        blocked_row.pack(fill="x", pady=(5, 0))
+        self.blocked_count_label = ttk.Label(
+            blocked_row,
+            text="Blocked roads: 0",
             style="Muted.TLabel",
-            wraplength=225,
-            justify="left",
-        ).grid(row=0, column=0, sticky="w", pady=(0, 7))
-
+        )
+        self.blocked_count_label.pack(side="left")
+        self.blocked_details = tk.Frame(footer, background=COLORS["surface"])
         self.blocked_list = tk.Listbox(
-            panel,
-            height=5,
+            self.blocked_details,
+            width=1,
+            height=2,
             font=("Segoe UI", 8),
-            background="#FFFFFF",
+            background=COLORS["surface_alt"],
             foreground=COLORS["text"],
-            selectbackground=COLORS["button"],
+            selectbackground=COLORS["green"],
             selectforeground="#FFFFFF",
-            borderwidth=1,
-            relief="solid",
+            borderwidth=0,
             highlightthickness=0,
             activestyle="none",
         )
-        self.blocked_list.grid(row=1, column=0, sticky="nsew")
+        self.blocked_list.pack(fill="x", pady=(5, 0))
         self.blocked_list.bind("<<ListboxSelect>>", self._blocked_selection_changed)
-
+        self.restart_button = ttk.Button(
+            self.blocked_details,
+            text="Restart route engine",
+            style="Secondary.TButton",
+            command=self._start_backend,
+            state="disabled",
+        )
+        self.restart_button.pack(fill="x", pady=(6, 0))
         self.unblock_button = ttk.Button(
-            panel,
+            blocked_row,
             text="Unblock selected",
             command=self._unblock_selected,
             state="disabled",
         )
-        self.unblock_button.grid(row=2, column=0, sticky="ew", pady=(7, 0))
+        self.unblock_button.pack(side="right")
 
-    def _create_map(self, parent):
-        panel = ttk.LabelFrame(parent, text="Karachi road map", padding=4)
-        panel.grid(row=0, column=0, sticky="nsew", pady=(0, 10))
-        panel.rowconfigure(0, weight=1)
-        panel.columnconfigure(0, weight=1)
-
-        self.map_canvas = tk.Canvas(
-            panel,
-            background=COLORS["map"],
-            highlightthickness=0,
-            borderwidth=0,
-            cursor="crosshair",
+    def _add_map_overlay(self, parent):
+        overlay = tk.Frame(
+            parent,
+            background=COLORS["surface"],
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
         )
-        self.map_canvas.grid(row=0, column=0, sticky="nsew")
-        self.map_canvas.bind("<Configure>", self._draw_map)
-        self.map_canvas.bind("<MouseWheel>", self._zoom_with_wheel)
-        self.map_canvas.bind("<Button-4>", lambda event: self._zoom(1.15, event.x, event.y))
-        self.map_canvas.bind("<Button-5>", lambda event: self._zoom(1 / 1.15, event.x, event.y))
-        self.map_canvas.bind("<ButtonPress-2>", self._start_pan)
-        self.map_canvas.bind("<B2-Motion>", self._pan_map)
-        self.map_canvas.bind("<ButtonRelease-2>", self._stop_pan)
-        self._create_map_controls(panel)
-        self._create_legend(panel)
-
-    def _create_map_controls(self, parent):
-        controls = ttk.Frame(parent, style="Card.TFrame", padding=3)
-        controls.place(relx=0.02, rely=0.98, anchor="sw")
-
-        ttk.Button(controls, text="+", width=3, command=lambda: self._zoom(1.2)).pack(side="left", padx=2)
-        ttk.Button(controls, text="−", width=3, command=lambda: self._zoom(1 / 1.2)).pack(side="left", padx=2)
-        ttk.Button(controls, text="Reset view", command=self._reset_view).pack(side="left", padx=2)
-
-    def _create_legend(self, parent):
-        legend = ttk.Frame(parent, style="Card.TFrame", padding=(7, 4))
-        legend.place(relx=0.98, rely=0.98, anchor="se")
-
-        for color, label, mark in (
-            (COLORS["road"], "road", "━"),
-            (COLORS["route"], "route", "━"),
-            (COLORS["blocked"], "blocked", "×"),
-            (COLORS["place"], "hospital", "■"),
-        ):
-            ttk.Label(
-                legend,
-                text=f"{mark} {label}",
-                style="Card.TLabel",
-                foreground=color,
-                font=("Segoe UI", 8),
-            ).pack(side="left", padx=3)
-
-    def _create_result_panel(self, parent):
-        panel = ttk.LabelFrame(parent, text="Route result", padding=(12, 8))
-        panel.grid(row=1, column=0, sticky="ew")
-        panel.columnconfigure(0, weight=1)
-
-        self.route_text = ttk.Label(
-            panel,
-            text="Choose two places and find a route.",
-            style="Card.TLabel",
-            wraplength=900,
-        )
-        self.route_text.grid(row=0, column=0, columnspan=4, sticky="w")
-
-        self.distance_value = self._metric(panel, 1, "—", "distance")
-        self.time_value = self._metric(panel, 2, "—", "estimated time")
-        self.explored_value = self._metric(panel, 3, "—", "places explored")
-
-        self.algorithm_result = ttk.Label(
-            panel,
-            text="",
-            style="Muted.TLabel",
-        )
-        self.algorithm_result.grid(row=1, column=4, sticky="e", padx=(20, 0))
-
-    def _metric(self, parent, column, value, caption):
-        box = ttk.Frame(parent, style="Card.TFrame")
-        box.grid(row=1, column=column, sticky="w", padx=(0, 24), pady=(9, 0))
-        value_label = ttk.Label(
-            box,
-            text=value,
-            style="Card.TLabel",
-            font=("Segoe UI", 15, "bold"),
-        )
-        value_label.pack(anchor="w")
-        ttk.Label(
-            box,
-            text=caption,
-            style="Muted.TLabel",
-        ).pack(anchor="w")
-        return value_label
+        overlay.place(relx=0.5, rely=0.025, anchor="n", relwidth=0.52)
+        tk.Label(
+            overlay,
+            text="⌕",
+            background=COLORS["surface"],
+            foreground=COLORS["green"],
+            font=("Segoe UI", 18, "bold"),
+        ).pack(side="left", padx=(12, 4), pady=5)
+        tk.Label(
+            overlay,
+            text="Karachi, Sindh",
+            background=COLORS["surface"],
+            foreground=COLORS["text"],
+            font=("Segoe UI", 10, "bold"),
+        ).pack(side="left", pady=9)
+        tk.Label(
+            overlay,
+            text="OPENSTREETMAP",
+            background=COLORS["surface"],
+            foreground=COLORS["muted"],
+            font=("Segoe UI", 7, "bold"),
+        ).pack(side="right", padx=12)
 
     def _create_status_bar(self):
-        status = ttk.Frame(self.root, style="Card.TFrame", padding=(16, 6))
-        status.pack(fill="x", padx=15, pady=(0, 7))
-
-        self.status_label = ttk.Label(
-            status,
+        self.status_label = tk.Label(
+            self.root,
             textvariable=self.status_var,
-            style="Muted.TLabel",
             anchor="w",
+            background=COLORS["surface"],
+            foreground=COLORS["muted"],
+            font=("Segoe UI", 8),
+            padx=20,
+            pady=7,
+            highlightthickness=1,
+            highlightbackground=COLORS["border"],
         )
         self.status_label.pack(fill="x")
 
-        self.data_warning = ttk.Label(
-            status,
-            text="DRAFT DATA: map connections and distances are estimates; verify them before relying on routes.",
-            style="Muted.TLabel",
-            anchor="w",
-        )
-        self.data_warning.pack(fill="x", pady=(2, 0))
-
     def _start_backend(self):
-        self.status_var.set("Starting C++ route engine...")
-        self.engine_badge.configure(text="ENGINE STARTING")
-        self.restart_button.configure(state="disabled")
-
         try:
-            if self.backend is not None:
-                self.backend.close()
             self.backend = RouteBackend()
             self.places = self.backend.places()
             self.roads = self.backend.roads()
@@ -433,27 +496,30 @@ class RouteFinderApp:
             self.backend = None
             if failed_backend is not None:
                 failed_backend.close()
-            self.engine_badge.configure(text="ENGINE OFFLINE")
-            self.status_var.set(str(error))
+            self.engine_badge.configure(text="  ENGINE OFFLINE  ", fg=COLORS["red"])
             self.restart_button.configure(state="normal")
-            self._update_action_states()
-            self._draw_map(None)
+            self.blocked_details.pack(fill="x", pady=(5, 0))
+            self._set_status(str(error))
             return
 
         self.place_by_id = {place.id: place for place in self.places}
+        self.road_by_id = {road.id: road for road in self.roads}
         place_names = [place.name for place in self.places]
         self.start_box.configure(values=place_names)
         self.end_box.configure(values=place_names)
         if place_names:
             self.start_var.set(self._default_place(place_names, "Keamari", 0))
             self.end_var.set(
-                self._default_place(place_names, "Jinnah International Airport", min(1, len(place_names) - 1))
+                self._default_place(place_names, "Jinnah Airport", min(1, len(place_names) - 1))
             )
-
-        self.engine_badge.configure(text="C++ ENGINE CONNECTED")
-        self.status_var.set(f"Loaded {len(self.places)} places and {len(self.roads)} draft roads.")
-        self._refresh_blocked_roads()
-        self._draw_map(None)
+        self.map_view.set_data(self.places, self.roads)
+        self._update_map_selection()
+        self.engine_badge.configure(text="  C++ ENGINE READY  ", fg=COLORS["green"])
+        self.restart_button.configure(state="disabled")
+        self._toggle_road_controls()
+        self._set_status(
+            f"Ready · {len(self.places)} locations loaded · map links are demo data"
+        )
         self._update_action_states()
 
     def _default_place(self, names, desired, fallback):
@@ -463,332 +529,50 @@ class RouteFinderApp:
         return names[fallback]
 
     def _filter_places(self, box, variable):
-        query = variable.get().casefold().strip()
-        all_names = [place.name for place in self.places]
-        matches = [name for name in all_names if query in name.casefold()]
-        box.configure(values=matches if query else all_names)
+        query = variable.get().strip().casefold()
+        names = [place.name for place in self.places]
+        box.configure(values=[name for name in names if query in name.casefold()] if query else names)
+        self._update_map_selection()
         self._update_action_states()
 
-    def _draw_grid(self, width, height):
-        for x in range(0, width, 32):
-            self.map_canvas.create_line(x, 0, x, height, fill="#E5EAF0", tags=("grid",))
-        for y in range(0, height, 32):
-            self.map_canvas.create_line(0, y, width, y, fill="#E5EAF0", tags=("grid",))
+    def _selected_places_valid(self):
+        names = {place.name for place in self.places}
+        return self.start_var.get() in names and self.end_var.get() in names
 
-    def _calculate_positions(self, width, height):
-        if not self.places:
-            self.place_positions = {}
+    def _selection_changed(self, event=None):
+        self._update_map_selection()
+        self._update_action_states()
+
+    def _update_map_selection(self):
+        if not hasattr(self, "map_view"):
             return
-
-        latitudes = [place.latitude for place in self.places]
-        mean_latitude = sum(latitudes) / len(latitudes)
-        longitude_scale = max(0.1, abs(math.cos(math.radians(mean_latitude))))
-        points = [
-            (place.longitude * longitude_scale, place.latitude)
-            for place in self.places
-        ]
-        min_x = min(point[0] for point in points)
-        max_x = max(point[0] for point in points)
-        min_y = min(point[1] for point in points)
-        max_y = max(point[1] for point in points)
-        span_x = max(max_x - min_x, 0.001)
-        span_y = max(max_y - min_y, 0.001)
-        margin = 38
-        scale = min(
-            max(1, width - margin * 2) / span_x,
-            max(1, height - margin * 2) / span_y,
+        start = next(
+            (place.id for place in self.places if place.name == self.start_var.get()),
+            None,
         )
-        drawn_width = span_x * scale
-        drawn_height = span_y * scale
-        offset_x = (width - drawn_width) / 2
-        offset_y = (height - drawn_height) / 2
-
-        self.base_positions = {}
-        for place, point in zip(self.places, points):
-            x = offset_x + (point[0] - min_x) * scale
-            y = offset_y + (max_y - point[1]) * scale
-            self.base_positions[place.id] = (x, y)
-
-        center_x = width / 2
-        center_y = height / 2
-        self.place_positions = {
-            place_id: (
-                center_x + (x - center_x) * self.map_zoom + self.map_offset_x,
-                center_y + (y - center_y) * self.map_zoom + self.map_offset_y,
-            )
-            for place_id, (x, y) in self.base_positions.items()
-        }
-
-    def _draw_roads(self):
-        canvas = self.map_canvas
-        for road in self.roads:
-            start = self.place_positions.get(road.from_id)
-            end = self.place_positions.get(road.to_id)
-            if start is None or end is None:
-                continue
-
-            x1, y1 = start
-            x2, y2 = end
-            road_tag = f"road:{road.id}"
-            self.road_coords[road.id] = (x1, y1, x2, y2)
-            color = COLORS["blocked"] if road.blocked else COLORS["road"]
-            line_width = self._road_width(road.road_type)
-            dash = (5, 3) if road.blocked else None
-
-            canvas.create_line(
-                x1,
-                y1,
-                x2,
-                y2,
-                fill=COLORS["map"],
-                width=12,
-                tags=("map", road_tag, f"road-hit:{road.id}"),
-            )
-            line_options = {
-                "fill": color,
-                "width": line_width,
-                "tags": ("map", road_tag),
-            }
-            if dash is not None:
-                line_options["dash"] = dash
-            if road.one_way and not road.blocked:
-                line_options["arrow"] = "last"
-            canvas.create_line(x1, y1, x2, y2, **line_options)
-
-            if road.blocked:
-                middle_x = (x1 + x2) / 2
-                middle_y = (y1 + y2) / 2
-                canvas.create_text(
-                    middle_x,
-                    middle_y,
-                    text="×",
-                    fill=COLORS["blocked"],
-                    font=("Segoe UI", 13, "bold"),
-                    tags=("map", road_tag),
-                )
-
-            canvas.tag_bind(
-                road_tag,
-                "<Button-3>",
-                lambda event, road_id=road.id: self._show_road_menu(event, road_id),
-            )
-            canvas.tag_bind(
-                road_tag,
-                "<Enter>",
-                lambda event, road_id=road.id: self._show_tooltip(
-                    event,
-                    self._road_tooltip(road_id),
-                ),
-            )
-            canvas.tag_bind(road_tag, "<Leave>", self._hide_tooltip)
-
-    def _draw_route_endpoints(self):
-        if self.route_result is None or not self.route_result.place_ids:
-            return
-
-        start_id = self.route_result.place_ids[0]
-        end_id = self.route_result.place_ids[-1]
-        self._draw_endpoint(start_id, "A", COLORS["start"])
-        if end_id != start_id:
-            self._draw_endpoint(end_id, "B", COLORS["end"])
-
-    def _draw_endpoint(self, place_id, letter, color):
-        position = self.place_positions.get(place_id)
-        if position is None:
-            return
-        x, y = position
-        radius = 9
-        self.map_canvas.create_oval(
-            x - radius,
-            y - radius,
-            x + radius,
-            y + radius,
-            fill=color,
-            outline="#FFFFFF",
-            width=2,
-            tags=("map", "route", "place-marker"),
+        end = next(
+            (place.id for place in self.places if place.name == self.end_var.get()),
+            None,
         )
-        self.map_canvas.create_text(
-            x,
-            y,
-            text=letter,
-            fill="#FFFFFF",
-            font=("Segoe UI", 8, "bold"),
-            tags=("map", "route", "place-marker"),
+        self.map_view.set_selection(start, end)
+
+    def _update_action_states(self):
+        valid = self.backend is not None and self._selected_places_valid()
+        self.find_button.configure(state="normal" if valid else "disabled")
+        self.compare_button.configure(
+            state="normal" if valid and self.route_result is not None else "disabled"
         )
-
-    def _draw_places(self):
-        for place in self.places:
-            position = self.place_positions.get(place.id)
-            if position is None:
-                continue
-            x, y = position
-            is_hospital = place.category.casefold() == "hospital"
-            size = 6
-            marker_tag = f"place:{place.id}"
-            if is_hospital:
-                self.map_canvas.create_rectangle(
-                    x - size,
-                    y - size,
-                    x + size,
-                    y + size,
-                    fill=COLORS["place"],
-                    outline="#FFFFFF",
-                    width=1,
-                    tags=("map", marker_tag, "hospital"),
-                )
-            else:
-                self.map_canvas.create_oval(
-                    x - size,
-                    y - size,
-                    x + size,
-                    y + size,
-                    fill=COLORS["place"],
-                    outline="#FFFFFF",
-                    width=1,
-                    tags=("map", marker_tag, "place-marker"),
-                )
-
-            if self.route_result is not None and place.id in (
-                self.route_result.place_ids[0],
-                self.route_result.place_ids[-1],
-            ):
-                continue
-
-            self.map_canvas.tag_bind(
-                marker_tag,
-                "<Enter>",
-                lambda event, place_id=place.id: self._show_tooltip(
-                    event,
-                    self._place_tooltip(place_id),
-                ),
-            )
-            self.map_canvas.tag_bind(marker_tag, "<Leave>", self._hide_tooltip)
-
-    def _draw_map(self, event, draw_route=True):
-        if not hasattr(self, "map_canvas"):
-            return
-
-        canvas = self.map_canvas
-        width = event.width if event is not None else canvas.winfo_width()
-        height = event.height if event is not None else canvas.winfo_height()
-        if width < 120 or height < 120:
-            return
-
-        canvas.delete("all")
-        self.road_coords = {}
-        self._draw_grid(width, height)
-        self._calculate_positions(width, height)
-
-        if not self.places:
-            canvas.create_text(
-                width / 2,
-                height / 2,
-                text="C++ route engine is offline.\nBuild the project and restart the engine.",
-                fill=COLORS["secondary"],
-                font=("Segoe UI", 11),
-                justify="center",
-            )
-            return
-
-        self._draw_roads()
-        if self.route_result is not None and draw_route:
-            self._draw_route_static()
-        self._draw_places()
-        if self.route_result is not None and draw_route:
-            self._draw_route_endpoints()
-
-    def _draw_route_static(self):
-        for road_id in self.route_result.road_ids:
-            coords = self.road_coords.get(road_id)
-            if coords is not None:
-                self.map_canvas.create_line(
-                    *coords,
-                    fill=COLORS["route"],
-                    width=5,
-                    capstyle="round",
-                    tags=("map", "route"),
-                )
-
-    def _road_width(self, road_type):
-        return {
-            "street": 1.5,
-            "main": 2.5,
-            "expressway": 4,
-        }.get(road_type, 2)
-
-    def _place_tooltip(self, place_id):
-        place = self.place_by_id[place_id]
-        return f"{place.name}\n{place.category}"
-
-    def _road_tooltip(self, road_id):
-        road = self.roads[road_id]
-        start = self.place_by_id[road.from_id].name
-        end = self.place_by_id[road.to_id].name
-        direction = "one-way" if road.one_way else "two-way"
-        state = "blocked" if road.blocked else "open"
-        return (
-            f"{road.name}\n{start} ↔ {end}\n"
-            f"{road.distance_km:.2f} km · {road.road_type} · {direction} · {state}"
+        self.unblock_button.configure(
+            state="normal" if self.blocked_list.curselection() and self.backend else "disabled"
         )
-
-    def _show_tooltip(self, event, text):
-        self._hide_tooltip()
-        self.tooltip_after_id = self.root.after(
-            450,
-            lambda: self._create_tooltip(event.x_root, event.y_root, text),
-        )
-
-    def _create_tooltip(self, x, y, text):
-        self.tooltip_after_id = None
-        self.tooltip = tk.Toplevel(self.root)
-        self.tooltip.wm_overrideredirect(True)
-        self.tooltip.wm_geometry(f"+{x + 12}+{y + 12}")
-        tk.Label(
-            self.tooltip,
-            text=text,
-            justify="left",
-            background="#FFFFFF",
-            foreground=COLORS["text"],
-            relief="solid",
-            borderwidth=1,
-            padx=7,
-            pady=5,
-            font=("Segoe UI", 8),
-        ).pack()
-
-    def _hide_tooltip(self, event=None):
-        if self.tooltip_after_id is not None:
-            self.root.after_cancel(self.tooltip_after_id)
-            self.tooltip_after_id = None
-        if self.tooltip is not None:
-            self.tooltip.destroy()
-            self.tooltip = None
-
-    def _show_road_menu(self, event, road_id):
-        road = self.roads[road_id]
-        menu = tk.Menu(self.root, tearoff=False)
-        if road.blocked:
-            menu.add_command(
-                label="Unblock road",
-                command=lambda: self._set_road_blocked(road_id, False),
-            )
-        else:
-            menu.add_command(
-                label="Block road",
-                command=lambda: self._set_road_blocked(road_id, True),
-            )
-        menu.tk_popup(event.x_root, event.y_root)
 
     def _find_route(self):
         if self.backend is None:
-            self._show_backend_error("The C++ route engine is offline.")
+            self._set_status("The C++ route engine is offline. Restart the application after building it.")
             return
         if not self._selected_places_valid():
-            self.status_var.set("Select a valid start and destination.")
+            self._set_status("Select a valid starting point and destination.")
             return
-
-        self._cancel_route_animation()
         try:
             result = self.backend.route(
                 self.start_var.get(),
@@ -797,199 +581,220 @@ class RouteFinderApp:
                 self.algorithm_var.get(),
             )
         except (BackendError, BackendProtocolError) as error:
-            self._show_backend_error(str(error))
+            self._handle_backend_error(error)
             return
 
         self.route_result = result
-        self.route_algorithm = self.algorithm_var.get()
+        self.map_view.set_route(result)
         if result is None:
-            self.route_text.configure(
-                text=(
-                    f"No route found between {self.start_var.get()} and "
-                    f"{self.end_var.get()} with the currently open roads."
-                )
-            )
             self.distance_value.configure(text="—")
             self.time_value.configure(text="—")
-            self.explored_value.configure(text="—")
-            self.algorithm_result.configure(text="")
-            self.status_var.set("No route found. Try reopening a blocked road.")
-            self._draw_map(None)
+            self.explored_label.configure(text="")
+            self._show_empty_directions(
+                f"No route found from {self.start_var.get()} to {self.end_var.get()}."
+            )
+            self._set_status("No route found. Reopen a blocked demo road and try again.")
+            self._update_action_states()
             return
 
-        names = [
-            self.place_by_id[place_id].name
-            for place_id in result.place_ids
-        ]
-        if len(result.place_ids) == 1:
-            self.route_text.configure(text=f"Same place: {names[0]} (0 km)")
-        else:
-            self.route_text.configure(text="Route: " + " → ".join(names))
         self.distance_value.configure(text=f"{result.distance_km:.1f} km")
         self.time_value.configure(text=f"~{result.time_min:.0f} min")
-        self.explored_value.configure(text=str(result.explored))
-        algorithm_name = "A*" if self.route_algorithm == "astar" else "Dijkstra"
-        mode_name = "fastest time" if self.mode_var.get() == "time" else "shortest distance"
-        self.algorithm_result.configure(text=f"{algorithm_name} · {mode_name}")
-        self.status_var.set("Route found.")
-        self._draw_map(None, draw_route=False)
-        self._animate_selected_route()
+        self.explored_label.configure(text=f"{result.explored} places explored")
+        self._show_directions(result)
+        self._set_status("Route calculated using the C++ routing engine.")
+        self._update_action_states()
 
-    def _animate_selected_route(self):
-        if self.route_result is None:
-            return
-        self._draw_route_endpoints()
-        self.route_after_id = self.root.after(120, lambda: self._draw_route_segment(0))
+    def _update_route_button_text(self, *_):
+        if hasattr(self, "find_button"):
+            label = "Find Fastest Route" if self.mode_var.get() == "time" else "Find Shortest Route"
+            self.find_button.configure(text=label)
 
-    def _draw_route_segment(self, segment_index):
-        if self.route_result is None or segment_index >= len(self.route_result.road_ids):
-            return
-        road_id = self.route_result.road_ids[segment_index]
-        coords = self.road_coords.get(road_id)
-        if coords is not None:
-            self.map_canvas.create_line(
-                *coords,
-                fill=COLORS["route"],
-                width=4,
-                capstyle="round",
-                tags=("map", "route"),
+    def _clear_route(self):
+        self.route_result = None
+        self.map_view.set_route(None)
+        self.distance_value.configure(text="—")
+        self.time_value.configure(text="—")
+        self.explored_label.configure(text="")
+        self._show_empty_directions()
+        self._set_status("Route cleared. Choose locations to plan another trip.")
+        self._update_action_states()
+
+    def _show_empty_directions(self, message="Your directions will appear here after you find a route."):
+        for child in self.direction_list.winfo_children():
+            child.destroy()
+        tk.Label(
+            self.direction_list,
+            text=message,
+            background=COLORS["surface"],
+            foreground=COLORS["muted"],
+            justify="left",
+            wraplength=290,
+            font=("Segoe UI", 9),
+        ).pack(anchor="w", padx=6, pady=8)
+        self._update_direction_scroll()
+
+    def _show_directions(self, route):
+        for child in self.direction_list.winfo_children():
+            child.destroy()
+        if len(route.place_ids) == 1:
+            ids = list(route.place_ids)
+        else:
+            ids = list(route.place_ids)
+        for index, place_id in enumerate(ids):
+            place = self.place_by_id[place_id]
+            row = tk.Frame(self.direction_list, background=COLORS["surface"])
+            row.pack(fill="x", pady=2)
+            color = COLORS["green"] if index == 0 else COLORS["red"] if index == len(ids) - 1 else "#A2B0AA"
+            marker = tk.Canvas(
+                row,
+                width=24,
+                height=34,
+                background=COLORS["surface"],
+                highlightthickness=0,
             )
-        self.route_after_id = self.root.after(
-            35,
-            lambda: self._draw_route_segment(segment_index + 1),
-        )
+            marker.pack(side="left", padx=(3, 9))
+            marker.create_line(12, 0, 12, 34, fill=COLORS["border"], width=2)
+            marker.create_oval(6, 8, 18, 20, fill=color, outline=COLORS["surface"], width=2)
+            tk.Label(
+                row,
+                text=place.name,
+                background=COLORS["surface"],
+                foreground=COLORS["text"],
+                anchor="w",
+                font=("Segoe UI", 9, "bold" if index in (0, len(ids) - 1) else "normal"),
+            ).pack(side="left", fill="x", expand=True)
+            label = "Start here" if index == 0 else "Arrive at destination" if index == len(ids) - 1 else "Continue"
+            tk.Label(
+                row,
+                text=label,
+                background=COLORS["surface"],
+                foreground=COLORS["muted"],
+                anchor="w",
+                font=("Segoe UI", 8),
+            ).pack(side="left", padx=(5, 0))
+            if index > 0:
+                road_id = route.road_ids[index - 1]
+                road = self.road_by_id.get(road_id)
+                if road is not None:
+                    detail = tk.Label(
+                        self.direction_list,
+                        text=f"Continue via {road.name} · {road.distance_km:.1f} km",
+                        background=COLORS["surface"],
+                        foreground=COLORS["muted"],
+                        anchor="w",
+                        font=("Segoe UI", 8),
+                    )
+                    detail.pack(fill="x", padx=(36, 4), pady=(0, 5))
+        self._update_direction_scroll()
 
-    def _cancel_route_animation(self):
-        if self.route_after_id is not None:
-            self.root.after_cancel(self.route_after_id)
-            self.route_after_id = None
+    def _update_direction_scroll(self, event=None):
+        self.direction_canvas.configure(scrollregion=self.direction_canvas.bbox("all"))
+
+    def _resize_direction_list(self, event):
+        self.direction_canvas.itemconfigure(self.direction_window, width=event.width)
 
     def _compare_routes(self):
         if self.backend is None or not self._selected_places_valid():
-            self.status_var.set("Select a valid start and destination first.")
             return
-
         try:
             dijkstra = self.backend.route(
-                self.start_var.get(),
-                self.end_var.get(),
-                self.mode_var.get(),
-                "dijkstra",
+                self.start_var.get(), self.end_var.get(), self.mode_var.get(), "dijkstra"
             )
             astar = self.backend.route(
-                self.start_var.get(),
-                self.end_var.get(),
-                self.mode_var.get(),
-                "astar",
+                self.start_var.get(), self.end_var.get(), self.mode_var.get(), "astar"
             )
         except (BackendError, BackendProtocolError) as error:
-            self._show_backend_error(str(error))
+            self._handle_backend_error(error)
             return
 
-        self._show_comparison(dijkstra, astar)
-
-    def _show_comparison(self, dijkstra, astar):
         dialog = tk.Toplevel(self.root)
         dialog.title("Compare route algorithms")
         dialog.transient(self.root)
         dialog.grab_set()
-        dialog.configure(background=COLORS["window"])
-        dialog.resizable(False, False)
-
-        panel = ttk.Frame(dialog, style="Card.TFrame", padding=16)
-        panel.pack(fill="both", expand=True, padx=14, pady=14)
-
-        start = self.start_var.get()
-        end = self.end_var.get()
-        mode_name = "Fastest time" if self.mode_var.get() == "time" else "Shortest distance"
+        dialog.configure(background=COLORS["background"])
+        panel = tk.Frame(dialog, background=COLORS["surface"], padx=18, pady=16)
+        panel.pack(fill="both", expand=True, padx=12, pady=12)
         ttk.Label(
             panel,
-            text=f"{start} → {end} · {mode_name}",
-            style="Title.TLabel",
-        ).pack(anchor="w", pady=(0, 10))
-
-        columns = ("algorithm", "cost", "distance", "time", "explored")
-        table = ttk.Treeview(panel, columns=columns, show="headings", height=2)
-        for column, title in (
-            ("algorithm", "Algorithm"),
-            ("cost", "Route cost"),
-            ("distance", "Distance"),
-            ("time", "Est. time"),
-            ("explored", "Places explored"),
+            text=f"{self.start_var.get()}  →  {self.end_var.get()}",
+            style="Section.TLabel",
+        ).pack(anchor="w", pady=(0, 12))
+        table = ttk.Treeview(
+            panel,
+            columns=("algorithm", "distance", "time", "explored"),
+            show="headings",
+            height=2,
+        )
+        for name, label, width in (
+            ("algorithm", "Algorithm", 105),
+            ("distance", "Distance", 100),
+            ("time", "Est. time", 100),
+            ("explored", "Places explored", 120),
         ):
-            table.heading(column, text=title)
-            table.column(column, width=110, anchor="center")
-        table.column("algorithm", width=95)
-        table.pack(fill="x")
-
-        for algorithm, result in (("Dijkstra", dijkstra), ("A*", astar)):
-            if result is None:
-                values = (algorithm, "No route", "—", "—", "—")
-            else:
-                cost = result.time_min if self.mode_var.get() == "time" else result.distance_km
-                unit = "min" if self.mode_var.get() == "time" else "km"
-                values = (
-                    algorithm,
-                    f"{cost:.2f} {unit}",
-                    f"{result.distance_km:.2f} km",
-                    f"{result.time_min:.1f} min",
-                    result.explored,
-                )
+            table.heading(name, text=label)
+            table.column(name, width=width, anchor="center")
+        table.pack()
+        for name, result in (("Dijkstra", dijkstra), ("A*", astar)):
+            values = (
+                (name, "No route", "—", "—")
+                if result is None
+                else (name, f"{result.distance_km:.2f} km", f"{result.time_min:.1f} min", result.explored)
+            )
             table.insert("", "end", values=values)
+        ttk.Button(panel, text="Done", command=dialog.destroy).pack(anchor="e", pady=(14, 0))
 
-        if dijkstra is not None and astar is not None:
-            dijkstra_cost = dijkstra.time_min if self.mode_var.get() == "time" else dijkstra.distance_km
-            astar_cost = astar.time_min if self.mode_var.get() == "time" else astar.distance_km
-            same_cost = abs(dijkstra_cost - astar_cost) < 0.0001
-            ttk.Label(
-                panel,
-                text=(
-                    "Both algorithms found the same route cost."
-                    if same_cost
-                    else "Route costs differ; check the draft road data and heuristic constraints."
-                ),
-                style="Card.TLabel",
-            ).pack(anchor="w", pady=(10, 0))
-
-        ttk.Button(panel, text="Close", command=dialog.destroy).pack(anchor="e", pady=(12, 0))
+    def _show_road_menu(self, event, road_id):
+        if self.backend is None or road_id < 0 or road_id >= len(self.roads):
+            return
+        road = self.roads[road_id]
+        menu = tk.Menu(self.root, tearoff=False)
+        menu.add_command(
+            label="Unblock demo road" if road.blocked else "Block demo road",
+            command=lambda: self._set_road_blocked(road_id, not road.blocked),
+        )
+        menu.tk_popup(event.x_root, event.y_root)
 
     def _set_road_blocked(self, road_id, blocked):
         if self.backend is None:
-            self._show_backend_error("The C++ route engine is offline.")
             return
-
         try:
             self.backend.set_blocked(road_id, blocked)
             self.roads = self.backend.roads()
         except (BackendError, BackendProtocolError) as error:
-            self._show_backend_error(str(error))
+            self._handle_backend_error(error)
             return
-
-        self.route_result = None
-        self._cancel_route_animation()
-        self.route_text.configure(text="Road status updated. Find a route again.")
-        self.distance_value.configure(text="—")
-        self.time_value.configure(text="—")
-        self.explored_value.configure(text="—")
-        self.algorithm_result.configure(text="")
+        self.map_view.set_data(self.places, self.roads)
+        self.road_by_id = {road.id: road for road in self.roads}
+        self.map_view.set_draft_links_visible(self.show_links_var.get())
         self._refresh_blocked_roads()
-        self._draw_map(None)
-        state = "blocked" if blocked else "reopened"
-        self.status_var.set(f"Road {self.roads[road_id].name} {state}. Find a new route to recalculate.")
+        self._clear_route()
+        self._set_status("Demo road status updated. Find a new route to recalculate.")
 
     def _refresh_blocked_roads(self):
         self.blocked_list.delete(0, "end")
         self.blocked_ids = []
         for road in self.roads:
-            if road.blocked:
-                from_name = self.place_by_id[road.from_id].name
-                to_name = self.place_by_id[road.to_id].name
-                self.blocked_ids.append(road.id)
-                self.blocked_list.insert(
-                    "end",
-                    f"{from_name} — {to_name} ({road.name})",
-                )
+            if not road.blocked:
+                continue
+            start = self.place_by_id[road.from_id].name
+            end = self.place_by_id[road.to_id].name
+            self.blocked_ids.append(road.id)
+            self.blocked_list.insert("end", f"{start} — {end}")
+        self.blocked_count_label.configure(text=f"Blocked roads: {len(self.blocked_ids)}")
+        self._toggle_road_controls()
         self._blocked_selection_changed()
+
+    def _toggle_road_controls(self):
+        show_details = self.show_links_var.get() or bool(self.blocked_ids) or self.backend is None
+        if show_details:
+            self.blocked_details.pack(fill="x", pady=(5, 0))
+        else:
+            self.blocked_details.pack_forget()
+
+    def _show_road_links(self):
+        visible = self.show_links_var.get()
+        self.map_view.set_draft_links_visible(visible)
+        self._toggle_road_controls()
 
     def _unblock_selected(self):
         selection = self.blocked_list.curselection()
@@ -997,82 +802,28 @@ class RouteFinderApp:
             self._set_road_blocked(self.blocked_ids[selection[0]], False)
 
     def _blocked_selection_changed(self, event=None):
-        selected = self.blocked_list.curselection()
-        self.unblock_button.configure(state="normal" if selected and self.backend else "disabled")
+        if hasattr(self, "unblock_button"):
+            self.unblock_button.configure(
+                state="normal" if self.blocked_list.curselection() and self.backend else "disabled"
+            )
 
-    def _selection_changed(self, event=None):
-        self._update_action_states()
-
-    def _selected_places_valid(self):
-        valid_names = {place.name for place in self.places}
-        return self.start_var.get() in valid_names and self.end_var.get() in valid_names
-
-    def _update_action_states(self):
-        enabled = self.backend is not None and self._selected_places_valid()
-        self.find_button.configure(state="normal" if enabled else "disabled")
-        self.compare_button.configure(state="normal" if enabled else "disabled")
-        self.restart_button.configure(state="disabled" if self.backend is not None else "normal")
-
-    def _show_backend_error(self, message):
-        self.status_var.set(message)
-        self.engine_badge.configure(text="ENGINE ERROR")
+    def _handle_backend_error(self, error):
+        self._set_status(str(error))
+        self.engine_badge.configure(text="  ENGINE ERROR  ", fg=COLORS["red"])
         failed_backend = self.backend
         self.backend = None
+        self.restart_button.configure(state="normal")
+        self.blocked_details.pack(fill="x", pady=(5, 0))
         if failed_backend is not None:
             failed_backend.close()
         self._update_action_states()
-        self.restart_button.configure(state="normal")
 
-    def _zoom_with_wheel(self, event):
-        factor = 1.15 if event.delta > 0 else 1 / 1.15
-        self._zoom(factor, event.x, event.y)
-
-    def _zoom(self, factor, center_x=None, center_y=None):
-        new_zoom = max(0.7, min(5.0, self.map_zoom * factor))
-        if new_zoom == self.map_zoom:
-            return
-
-        canvas = self.map_canvas
-        center_x = canvas.winfo_width() / 2 if center_x is None else center_x
-        center_y = canvas.winfo_height() / 2 if center_y is None else center_y
-        canvas_center_x = canvas.winfo_width() / 2
-        canvas_center_y = canvas.winfo_height() / 2
-        zoom_ratio = new_zoom / self.map_zoom
-        self.map_offset_x = (
-            center_x - canvas_center_x
-            - (center_x - canvas_center_x - self.map_offset_x) * zoom_ratio
-        )
-        self.map_offset_y = (
-            center_y - canvas_center_y
-            - (center_y - canvas_center_y - self.map_offset_y) * zoom_ratio
-        )
-        self.map_zoom = new_zoom
-        self._draw_map(None)
-
-    def _reset_view(self):
-        self.map_zoom = 1.0
-        self.map_offset_x = 0.0
-        self.map_offset_y = 0.0
-        self._draw_map(None)
-
-    def _start_pan(self, event):
-        self.pan_start = (event.x, event.y)
-
-    def _pan_map(self, event):
-        if self.pan_start is None:
-            return
-        last_x, last_y = self.pan_start
-        self.map_offset_x += event.x - last_x
-        self.map_offset_y += event.y - last_y
-        self.pan_start = (event.x, event.y)
-        self._draw_map(None)
-
-    def _stop_pan(self, event):
-        self.pan_start = None
+    def _set_status(self, message):
+        self.status_var.set(message)
 
     def _close(self):
-        self._hide_tooltip()
-        self._cancel_route_animation()
+        if hasattr(self, "map_view"):
+            self.map_view.close()
         if self.backend is not None:
             self.backend.close()
             self.backend = None

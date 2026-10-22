@@ -5,7 +5,7 @@ The desktop app uses Python and Tkinter for its interface. The C++ routing engin
 ## Navigation layout
 
 - A compact header identifies the project and shows whether the C++ engine is connected.
-- A left-hand trip panel has searchable start and destination fields, shortest/fastest choice, algorithm choice, **Find Shortest Route** (or **Find Fastest Route**), and **Clear Route**.
+- A left-hand trip panel has searchable start and destination fields containing OSM-named locations and road names, shortest/fastest choice, algorithm choice, **Find Shortest Route** (or **Find Fastest Route**), and **Clear Route**. Road-name searches route to a representative junction on the selected road.
 - The route summary shows the calculated distance and estimated travel time. The directions list groups consecutive segments by road name and displays their estimated distances.
 - The map takes most of the window. It displays OpenStreetMap raster tiles, named destination markers, and the calculated route following OSM road geometry. Pan with the left mouse button, zoom with the wheel or map controls, and use the reset control to return to Karachi.
 - Algorithm comparison and optional road blocking remain available without crowding the trip controls. Turn on **Show road segments** before right-clicking a segment to block or reopen it.

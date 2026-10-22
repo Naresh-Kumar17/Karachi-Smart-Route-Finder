@@ -22,6 +22,7 @@ files. See `README.md` for the command.
 
 - The graph includes mapped driveable road classes within the configured bounds.
 - One-way tags, road names, and OSM road geometry are imported where present.
+- Search includes named OSM road junctions and road names. A road-name result uses a representative junction on that road.
 - Existing approximate project destinations are snapped to nearby mapped road
   nodes; the snap distances are reported by the importer.
 - Estimated travel time uses generic speeds based on road class. It is not

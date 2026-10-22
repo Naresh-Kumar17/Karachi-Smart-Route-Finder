@@ -1,8 +1,57 @@
+import math
 import tkinter as tk
 from tkinter import ttk
 
-from backend import BackendError, BackendProtocolError, RouteBackend
+from backend import BackendError, BackendProtocolError, Place, Road, RouteBackend
 from osm_map import OpenStreetMapCanvas
+
+
+MAX_PLACE_SUGGESTIONS = 100
+
+
+def build_osm_search_options(places: list[Place], roads: list[Road]) -> dict[str, int]:
+    options = {
+        place.name: place.id
+        for place in places
+        if place.category.casefold() != "junction"
+    }
+    place_by_id = {place.id: place for place in places}
+    road_centers = {}
+    for road in roads:
+        name = road.name.strip()
+        if not name or name.casefold().startswith("unnamed "):
+            continue
+        start = place_by_id.get(road.from_id)
+        end = place_by_id.get(road.to_id)
+        if start is None or end is None:
+            continue
+
+        length = road.distance_km
+        center = road_centers.setdefault(name, [0.0, 0.0, 0.0, set()])
+        center[0] += (start.latitude + end.latitude) * 0.5 * length
+        center[1] += (start.longitude + end.longitude) * 0.5 * length
+        center[2] += length
+        center[3].update((start.id, end.id))
+
+    for road_name, (latitude_sum, longitude_sum, length_sum, node_ids) in road_centers.items():
+        if length_sum <= 0:
+            continue
+        latitude = latitude_sum / length_sum
+        longitude = longitude_sum / length_sum
+        longitude_scale = math.cos(math.radians(latitude))
+        node_id = min(
+            node_ids,
+            key=lambda item: (
+                (place_by_id[item].latitude - latitude) ** 2
+                + ((place_by_id[item].longitude - longitude) * longitude_scale) ** 2
+            ),
+        )
+        label = f"Road: {road_name}"
+        if label in options:
+            label = f"{label} ({node_id})"
+        options[label] = node_id
+
+    return options
 
 
 COLORS = {
@@ -31,9 +80,10 @@ class RouteFinderApp:
         self.places = []
         self.selectable_places = []
         self.selectable_place_names = set()
+        self.search_node_by_label = {}
+        self.search_place_names = []
         self.roads = []
         self.place_by_id = {}
-        self.place_id_by_name = {}
         self.road_by_id = {}
         self.route_result = None
         self.blocked_ids = []
@@ -506,19 +556,32 @@ class RouteFinderApp:
             return
 
         self.place_by_id = {place.id: place for place in self.places}
-        self.place_id_by_name = {place.name: place.id for place in self.places}
         self.road_by_id = {road.id: road for road in self.roads}
         self.selectable_places = [
             place for place in self.places if place.category.casefold() != "junction"
         ]
-        place_names = [place.name for place in self.selectable_places]
-        self.selectable_place_names = set(place_names)
-        self.start_box.configure(values=place_names)
-        self.end_box.configure(values=place_names)
-        if place_names:
-            self.start_var.set(self._default_place(place_names, "Keamari", 0))
+        if self.backend.uses_osm_data:
+            self.search_node_by_label = build_osm_search_options(self.places, self.roads)
+        else:
+            self.search_node_by_label = {
+                place.name: place.id for place in self.selectable_places
+            }
+        self.search_place_names = sorted(
+            self.search_node_by_label,
+            key=str.casefold,
+        )
+        self.selectable_place_names = set(self.search_node_by_label)
+        initial_suggestions = self.search_place_names[:MAX_PLACE_SUGGESTIONS]
+        self.start_box.configure(values=initial_suggestions)
+        self.end_box.configure(values=initial_suggestions)
+        if self.search_place_names:
+            self.start_var.set(self._default_place(self.search_place_names, "Keamari", 0))
             self.end_var.set(
-                self._default_place(place_names, "Jinnah Airport", min(1, len(place_names) - 1))
+                self._default_place(
+                    self.search_place_names,
+                    "Jinnah Airport",
+                    min(1, len(self.search_place_names) - 1),
+                )
             )
         self.map_view.set_data(self.places, self.roads, self.backend.uses_osm_data)
         self._update_map_selection()
@@ -526,12 +589,14 @@ class RouteFinderApp:
         self.restart_button.configure(state="disabled")
         self._toggle_road_controls()
         if self.backend.uses_osm_data:
+            named_destinations = len(self.search_node_by_label)
             message = (
-                f"Ready · {len(place_names)} destinations · OpenStreetMap road data · "
+                f"Ready · {named_destinations:,} searchable places and roads · "
+                "OpenStreetMap road data · "
                 "no live traffic"
             )
         else:
-            message = f"Ready · {len(place_names)} locations · draft road data"
+            message = f"Ready · {len(self.search_place_names)} locations · draft road data"
         self._set_status(message)
         self._update_action_states()
 
@@ -543,16 +608,22 @@ class RouteFinderApp:
 
     def _filter_places(self, box, variable):
         query = variable.get().strip().casefold()
-        names = [place.name for place in self.selectable_places]
-        box.configure(values=[name for name in names if query in name.casefold()] if query else names)
+        names = self.search_place_names
+        matches = (
+            [name for name in names if query in name.casefold()][:MAX_PLACE_SUGGESTIONS]
+            if query
+            else names[:MAX_PLACE_SUGGESTIONS]
+        )
+        box.configure(values=matches)
         self._update_map_selection()
         self._update_action_states()
 
     def _selected_places_valid(self):
-        return (
-            self.start_var.get() in self.selectable_place_names
-            and self.end_var.get() in self.selectable_place_names
-        )
+        return self.start_var.get() in self.selectable_place_names and self.end_var.get() in self.selectable_place_names
+
+    def _route_place_name(self, label):
+        place_id = self.search_node_by_label[label]
+        return self.place_by_id[place_id].name
 
     def _selection_changed(self, event=None):
         self._update_map_selection()
@@ -561,8 +632,8 @@ class RouteFinderApp:
     def _update_map_selection(self):
         if not hasattr(self, "map_view"):
             return
-        start = self.place_id_by_name.get(self.start_var.get())
-        end = self.place_id_by_name.get(self.end_var.get())
+        start = self.search_node_by_label.get(self.start_var.get())
+        end = self.search_node_by_label.get(self.end_var.get())
         self.map_view.set_selection(start, end)
 
     def _update_action_states(self):
@@ -584,8 +655,8 @@ class RouteFinderApp:
             return
         try:
             result = self.backend.route(
-                self.start_var.get(),
-                self.end_var.get(),
+                self._route_place_name(self.start_var.get()),
+                self._route_place_name(self.end_var.get()),
                 self.mode_var.get(),
                 self.algorithm_var.get(),
             )
@@ -649,9 +720,7 @@ class RouteFinderApp:
             self._show_empty_directions()
             return
 
-        start = self.place_by_id[route.place_ids[0]]
-        destination = self.place_by_id[route.place_ids[-1]]
-        self._add_direction_row("Start", start.name, COLORS["green"], bold=True)
+        self._add_direction_row("Start", self.start_var.get(), COLORS["green"], bold=True)
 
         road_groups = []
         for road_id in route.road_ids:
@@ -681,7 +750,7 @@ class RouteFinderApp:
                     "#A2B0AA",
                 )
 
-        self._add_direction_row("Arrive", destination.name, COLORS["red"], bold=True)
+        self._add_direction_row("Arrive", self.end_var.get(), COLORS["red"], bold=True)
         self._update_direction_scroll()
 
     def _add_direction_row(self, title, detail, color, bold=False):
@@ -729,10 +798,16 @@ class RouteFinderApp:
             return
         try:
             dijkstra = self.backend.route(
-                self.start_var.get(), self.end_var.get(), self.mode_var.get(), "dijkstra"
+                self._route_place_name(self.start_var.get()),
+                self._route_place_name(self.end_var.get()),
+                self.mode_var.get(),
+                "dijkstra",
             )
             astar = self.backend.route(
-                self.start_var.get(), self.end_var.get(), self.mode_var.get(), "astar"
+                self._route_place_name(self.start_var.get()),
+                self._route_place_name(self.end_var.get()),
+                self.mode_var.get(),
+                "astar",
             )
         except (BackendError, BackendProtocolError) as error:
             self._handle_backend_error(error)

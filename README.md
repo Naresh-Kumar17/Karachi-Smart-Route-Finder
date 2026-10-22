@@ -10,6 +10,7 @@ A beginner-friendly route-finding project for Karachi. The C++17 core builds a g
 
 - The C++17 core loads CSV road data and implements Dijkstra and A* route searches.
 - The Tkinter GUI connects to the C++ process for route search, algorithm comparison, and blocking or reopening roads.
+- The searchable start and destination fields include mapped OSM-named locations and named roads, not only the original 46 demo destinations.
 - The GUI uses the imported Karachi-area OpenStreetMap road network when its CSV files are present. Otherwise it falls back to the original draft dataset.
 - CMake builds the application and tests.
 
@@ -39,7 +40,7 @@ python -m pip install -r requirements-data.txt
 python tools/import_geofabrik_karachi.py data/osm-source/pakistan-latest.osm.pbf
 ```
 
-Download the latest PBF from Geofabrik first and save it at that path. The importer filters driveable roads to the configured Karachi-area bounds, keeps one-way direction and road names, splits the network at intersections, and stores each road segment's geometry. See [data/OSM_ATTRIBUTION.md](data/OSM_ATTRIBUTION.md) for attribution, license, and data limitations.
+Download the latest PBF from Geofabrik first and save it at that path. The importer filters driveable roads to the configured Karachi-area bounds, keeps one-way direction and road names, splits the network at intersections, and stores each road segment's geometry. Search suggestions include named road junctions and named roads; choosing a road name routes to a representative junction on that road. See [data/OSM_ATTRIBUTION.md](data/OSM_ATTRIBUTION.md) for attribution, license, and data limitations.
 
 <details>
 <summary>🔍 What does the data check verify? Click here</summary>

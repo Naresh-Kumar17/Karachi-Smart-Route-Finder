@@ -289,8 +289,9 @@ def convert(source, place_file, output, max_snap_km):
             name = safe_text(aliases[node_id]["name"])
             category = safe_text(aliases[node_id]["category"])
         else:
-            name = safe_text(nodes.node_names.get(node_id, "")) or f"Junction {node_id}"
-            category = "junction"
+            osm_name = safe_text(nodes.node_names.get(node_id, ""))
+            name = osm_name or f"Junction {node_id}"
+            category = "osm_place" if osm_name else "junction"
         if name.casefold() in used_names:
             name = f"{name} ({node_id})"
         used_names.add(name.casefold())

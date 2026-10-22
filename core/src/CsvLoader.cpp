@@ -170,11 +170,11 @@ bool loadGraph(const std::string& placesPath,
 
         DynArray<std::string> fields;
         splitRow(line, fields);
-        if (fields.size() == 6 && fields[0] == "from") {
+        if ((fields.size() == 6 || fields.size() == 7) && fields[0] == "from") {
             continue;
         }
-        if (fields.size() != 6) {
-            addError(error, roadsPath, lineNumber, "expected 6 columns");
+        if (fields.size() != 6 && fields.size() != 7) {
+            addError(error, roadsPath, lineNumber, "expected 6 or 7 columns");
             if (tooManyErrors(error)) {
                 break;
             }
@@ -191,6 +191,8 @@ bool loadGraph(const std::string& placesPath,
         int toId = -1;
         if (!safeProtocolText(fields[2]) || fields[2].empty()) {
             addError(error, roadsPath, lineNumber, "road name is empty or contains a reserved character");
+        } else if (fields.size() == 7 && fields[6].find_first_of("|\r\n") != std::string::npos) {
+            addError(error, roadsPath, lineNumber, "road geometry contains a reserved character");
         } else if (!parseNumber(fields[3], distanceKm) || distanceKm <= 0.0) {
             addError(error, roadsPath, lineNumber, "distance must be a positive number");
         } else if (!parseRoadType(fields[4], type)) {
@@ -201,7 +203,14 @@ bool loadGraph(const std::string& placesPath,
             addError(error, roadsPath, lineNumber, "unknown place " + fields[0]);
         } else if (!graph.findPlace(fields[1], toId)) {
             addError(error, roadsPath, lineNumber, "unknown place " + fields[1]);
-        } else if (graph.addRoad(fields[0], fields[1], fields[2], distanceKm, type, fields[5] == "yes") < 0) {
+        } else if (graph.addRoad(
+                       fields[0],
+                       fields[1],
+                       fields[2],
+                       distanceKm,
+                       type,
+                       fields[5] == "yes",
+                       fields.size() == 7 ? fields[6] : "") < 0) {
             addError(error, roadsPath, lineNumber, "road could not be added");
         }
 

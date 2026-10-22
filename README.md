@@ -1,7 +1,6 @@
-# 🗺️ Karachi Smart Route Finder
+# Karachi Smart Route Finder
 
-A DSA project that finds routes between places in Karachi. The map is a graph, the routes come from
-Dijkstra and A*, and the data structures are written by us. A Python (Tkinter) GUI displays the map and route; all algorithms stay in C++.
+A beginner-friendly route-finding project for Karachi. The C++17 core builds a graph from road data and finds routes with Dijkstra or A*. A Python/Tkinter GUI displays the route on an OpenStreetMap basemap.
 
 **Team:** Naresh Kumar (25K-2501) · Rubas Gohar (25K-2539) · Muhammad Bin Shayan (25K-2519)
 
@@ -9,11 +8,13 @@ Dijkstra and A*, and the data structures are written by us. A Python (Tkinter) G
 
 ## Current status
 
-- The C++17 core loads CSV data and implements Dijkstra and A* route searches.
+- The C++17 core loads CSV road data and implements Dijkstra and A* route searches.
 - The Tkinter GUI connects to the C++ process for route search, algorithm comparison, and blocking or reopening roads.
-- CMake builds the application and its tests; all three current tests pass.
+- The searchable start and destination fields include mapped OSM-named locations and named roads, not only the original 46 demo destinations.
+- The GUI uses the imported Karachi-area OpenStreetMap road network when its CSV files are present. Otherwise it falls back to the original draft dataset.
+- CMake builds the application and tests.
 
-> ⚠️ **The map data is a draft.** The 46 place coordinates are approximate, and the 122 road links and distances are generated estimates, not verified real roads. The GUI labels this clearly. Do not use these routes for real navigation until the data has been checked.
+> **Data limits:** The road network is derived from OpenStreetMap data downloaded from Geofabrik. The original destination coordinates are approximate and are snapped to nearby mapped road nodes. Estimated travel time uses broad road-class speeds; the project has no live traffic, turn restrictions, or guaranteed road completeness. Do not use it for safety-critical or real-world navigation.
 
 ---
 
@@ -21,28 +22,30 @@ Dijkstra and A*, and the data structures are written by us. A Python (Tkinter) G
 
 ```bash
 cmake -S . -B build
-cmake --build build --config Debug
-ctest --test-dir build -C Debug --output-on-failure
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
 python gui/main.py           # Windows: python gui\main.py
 ```
 
-The GUI starts the C++ engine automatically. If it has not been built, the window explains how to build it. No Python packages are needed; the GUI uses the standard-library Tkinter module.
+The GUI starts the C++ engine automatically. If it has not been built, the window explains how to build it. The GUI itself uses only standard-library Tkinter.
+
+## Geofabrik road data
+
+The current Karachi graph was generated from Geofabrik's [Pakistan OpenStreetMap extract](https://download.geofabrik.de/asia/pakistan.html). The imported CSV files are included in `data/karachi_osm/`; the full Pakistan PBF is not included because it is about 150 MB.
+
+To refresh or rebuild the Karachi CSV data:
+
+```bash
+python -m pip install -r requirements-data.txt
+python tools/import_geofabrik_karachi.py data/osm-source/pakistan-latest.osm.pbf
+```
+
+Download the latest PBF from Geofabrik first and save it at that path. The importer filters driveable roads to the configured Karachi-area bounds, keeps one-way direction and road names, splits the network at intersections, and stores each road segment's geometry. Search suggestions include named road junctions and named roads; choosing a road name routes to a representative junction on that road. See [data/OSM_ATTRIBUTION.md](data/OSM_ATTRIBUTION.md) for attribution, license, and data limitations.
 
 <details>
 <summary>🔍 What does the data check verify? Click here</summary>
 
-The checker validates CSV structure, graph connectivity, and route heuristic constraints. A passing check does **not** verify that draft roads exist in the real world.
-
-</details>
-
-<details>
-<summary>✍️ How to verify the data (for the team)</summary>
-
-1. Split the list in three. Each person checks their rows on a real map.
-2. For a place: is the pin in the right spot, is the name spelled the way people write it?
-3. For a road: are the two places really joined, is the distance the road distance (not a straight line), is the type realistic?
-4. Fix the CSV, tick the box, and run `route_finder --check-data` again.
-5. When everything is ticked, delete the `# DRAFT` lines at the top of both CSV files.
+The data checker validates CSV structure and verifies that road distances are not shorter than the straight-line distances between their endpoints. It does not verify completeness or current real-world conditions.
 
 </details>
 
@@ -51,16 +54,17 @@ The checker validates CSV structure, graph connectivity, and route heuristic con
 
 ```
 places.csv:  id,name,category,latitude,longitude
-roads.csv:   from,to,road_name,distance_km,type,oneway
+roads.csv:   from,to,road_name,distance_km,type,oneway[,geometry]
 ```
 
 - No commas inside a field. Lines starting with `#` are comments.
 - Roads use place **names** in `from` and `to`.
 - `type` is `street`, `main` or `expressway` (assumed speeds 25, 40 and 60 km/h, not live traffic).
 - `oneway` is `yes` or `no`.
-- A road must never be shorter than the straight line between its two places (A* depends on this).
+- `geometry` is an optional semicolon-separated sequence of `latitude:longitude` points.
+- Road distance must not be shorter than the straight line between its endpoint nodes (required by the A* heuristic).
 
-More in `data/DATA_NOTES.md`.
+More in [data/OSM_ATTRIBUTION.md](data/OSM_ATTRIBUTION.md).
 
 </details>
 
@@ -75,24 +79,24 @@ More in `data/DATA_NOTES.md`.
 | [IMPLEMENTATION.md](IMPLEMENTATION.md) | project phases and tasks |
 | [SETUP.md](SETUP.md) | install and build on your laptop |
 | [GUI_DESIGN.md](GUI_DESIGN.md) | GUI layout and behavior |
-| [data/DATA_NOTES.md](data/DATA_NOTES.md) | CSV format and data limitations |
+| [data/OSM_ATTRIBUTION.md](data/OSM_ATTRIBUTION.md) | OSM attribution, license, and data limitations |
 
 ## 📁 Folders
 
 ```
 app/      C++ program and --serve protocol
 core/     graph, data structures, CSV loading and route algorithms
-data/     draft places and roads
+data/     imported Karachi OSM graph and original draft data
 gui/      Tkinter app and C++ backend client
 tests/    C++ tests
-tools/    draft-road data generator
+tools/    OSM importer and draft-data generator
 ```
 
 ## Implementation sequence
 
 ```mermaid
 flowchart LR
-    A[Build and draft data] --> B[C++ graph and data structures]
+    A[Import OSM road data] --> B[C++ graph and data structures]
     B --> C[Dijkstra and A*]
     C --> D[Route protocol and blocked roads]
     D --> E[Python GUI]

@@ -14,6 +14,30 @@ class BackendProtocolError(BackendError):
     pass
 
 
+def _parse_route_geometry(shape, response):
+    if not shape:
+        return ()
+
+    points = []
+    for point in shape.split(";"):
+        coordinates = point.split(":")
+        if len(coordinates) != 2:
+            raise BackendProtocolError(f"Invalid road geometry in route response: {response}")
+        try:
+            latitude, longitude = (float(value) for value in coordinates)
+        except ValueError as error:
+            raise BackendProtocolError(
+                f"Invalid road geometry in route response: {response}"
+            ) from error
+        if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+            raise BackendProtocolError(f"Invalid road geometry in route response: {response}")
+        points.append((latitude, longitude))
+
+    if len(points) < 2:
+        raise BackendProtocolError(f"Invalid road geometry in route response: {response}")
+    return tuple(points)
+
+
 @dataclass(frozen=True)
 class Place:
     id: int
@@ -42,17 +66,29 @@ class Route:
     explored: int
     place_ids: tuple
     road_ids: tuple
+    road_geometries: tuple
 
 
 class RouteBackend:
     def __init__(self):
         self.process = None
         self.executable = self._find_executable()
+        osm_data = ROOT / "data" / "karachi_osm"
+        if (osm_data / "places.csv").is_file() and (osm_data / "roads.csv").is_file():
+            self.places_path = osm_data / "places.csv"
+            self.roads_path = osm_data / "roads.csv"
+            self.uses_osm_data = True
+        else:
+            self.places_path = ROOT / "data" / "places.csv"
+            self.roads_path = ROOT / "data" / "roads.csv"
+            self.uses_osm_data = False
         self.start()
 
     def _find_executable(self):
         candidates = (
+            ROOT / "build" / "Release" / "route_finder.exe",
             ROOT / "build" / "Debug" / "route_finder.exe",
+            ROOT / "build" / "Release" / "route_finder",
             ROOT / "build" / "route_finder.exe",
             ROOT / "build" / "route_finder",
         )
@@ -80,8 +116,8 @@ class RouteBackend:
                 [
                     str(self.executable),
                     "--serve",
-                    str(ROOT / "data" / "places.csv"),
-                    str(ROOT / "data" / "roads.csv"),
+                    str(self.places_path),
+                    str(self.roads_path),
                 ],
                 cwd=str(ROOT),
                 stdin=subprocess.PIPE,
@@ -166,18 +202,26 @@ class RouteBackend:
             return None
 
         fields = response.split("|")
-        if len(fields) != 6 or fields[0] != "OK":
+        if len(fields) != 7 or fields[0] != "OK":
             raise BackendProtocolError(f"Unexpected route response: {response}")
 
         try:
             place_ids = tuple(int(item) for item in fields[4].split(",") if item)
             road_ids = tuple(int(item) for item in fields[5].split(",") if item)
+            geometry_parts = fields[6].split("~") if road_ids else ()
+            if len(geometry_parts) != len(road_ids):
+                raise BackendProtocolError(f"Route response has mismatched road geometry: {response}")
+            road_geometries = tuple(
+                _parse_route_geometry(geometry, response)
+                for geometry in geometry_parts
+            )
             route = Route(
                 distance_km=float(fields[1]),
                 time_min=float(fields[2]),
                 explored=int(fields[3]),
                 place_ids=place_ids,
                 road_ids=road_ids,
+                road_geometries=road_geometries,
             )
         except ValueError as error:
             raise BackendProtocolError(f"Invalid values in route response: {response}") from error

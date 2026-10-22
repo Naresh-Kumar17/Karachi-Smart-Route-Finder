@@ -47,4 +47,11 @@ if(BUILD_TESTING)
             "${CMAKE_CURRENT_SOURCE_DIR}/data/places.csv"
             "${CMAKE_CURRENT_SOURCE_DIR}/data/roads.csv"
     )
+
+    add_test(
+        NAME karachi_osm_data_check
+        COMMAND route_finder --check-data
+            "${CMAKE_CURRENT_SOURCE_DIR}/data/karachi_osm/places.csv"
+            "${CMAKE_CURRENT_SOURCE_DIR}/data/karachi_osm/roads.csv"
+    )
 endif()

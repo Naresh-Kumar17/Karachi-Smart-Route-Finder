@@ -89,8 +89,10 @@ class OpenStreetMapCanvas(tk.Frame):
         self.place_by_id = {}
         self.route_place_ids = ()
         self.route_road_ids = ()
+        self.route_geometries = ()
         self.start_place_id = None
         self.end_place_id = None
+        self.uses_osm_data = False
         self.show_draft_links = False
         self.tile_images = {}
         self.pending_tiles = set()
@@ -113,19 +115,22 @@ class OpenStreetMapCanvas(tk.Frame):
         self.canvas.bind("<Button-3>", self._right_click)
         self.after(100, self._drain_tile_results)
 
-    def set_data(self, places, roads):
+    def set_data(self, places, roads, uses_osm_data=False):
         self.places = places
         self.roads = roads
         self.place_by_id = {place.id: place for place in places}
+        self.uses_osm_data = uses_osm_data
         self._redraw()
 
     def set_route(self, route):
         if route is None:
             self.route_place_ids = ()
             self.route_road_ids = ()
+            self.route_geometries = ()
         else:
             self.route_place_ids = route.place_ids
             self.route_road_ids = route.road_ids
+            self.route_geometries = route.road_geometries
             if route.place_ids:
                 self.start_place_id = route.place_ids[0]
                 self.end_place_id = route.place_ids[-1]
@@ -308,12 +313,12 @@ class OpenStreetMapCanvas(tk.Frame):
                     self._request_tile(*key)
 
         if self.show_draft_links:
-            self._draw_draft_roads()
+            self._draw_roads()
         self._draw_route()
         self._draw_places()
         self._draw_map_controls(width, height)
         self._draw_attribution(width, height)
-        self._draw_draft_badge()
+        self._draw_data_badge()
 
     def _screen_position(self, latitude, longitude):
         width = self.canvas.winfo_width()
@@ -324,7 +329,7 @@ class OpenStreetMapCanvas(tk.Frame):
         delta_x = (world_x - self.center_x + world_size / 2) % world_size - world_size / 2
         return width / 2 + delta_x, height / 2 + world_y - self.center_y
 
-    def _draw_draft_roads(self):
+    def _draw_roads(self):
         for road in self.roads:
             start = self.place_by_id.get(road.from_id)
             end = self.place_by_id.get(road.to_id)
@@ -332,6 +337,15 @@ class OpenStreetMapCanvas(tk.Frame):
                 continue
             x1, y1 = self._screen_position(start.latitude, start.longitude)
             x2, y2 = self._screen_position(end.latitude, end.longitude)
+            width = self.canvas.winfo_width()
+            height = self.canvas.winfo_height()
+            if (
+                max(x1, x2) < -20
+                or min(x1, x2) > width + 20
+                or max(y1, y2) < -20
+                or min(y1, y2) > height + 20
+            ):
+                continue
             tag = f"road:{road.id}"
             canvas = self.canvas
             canvas.create_line(
@@ -358,13 +372,13 @@ class OpenStreetMapCanvas(tk.Frame):
                 "<Enter>",
                 lambda event, road=road: self._show_tooltip(
                     event,
-                    f"{road.name} · {road.distance_km:.1f} km · draft link",
+                    f"{road.name} · {road.distance_km:.1f} km",
                 ),
             )
             canvas.tag_bind(tag, "<Leave>", self._hide_tooltip)
 
     def _draw_route(self):
-        for road_id in self.route_road_ids:
+        for index, road_id in enumerate(self.route_road_ids):
             road = self.roads[road_id] if road_id < len(self.roads) else None
             if road is None:
                 continue
@@ -372,17 +386,25 @@ class OpenStreetMapCanvas(tk.Frame):
             end = self.place_by_id.get(road.to_id)
             if start is None or end is None:
                 continue
-            x1, y1 = self._screen_position(start.latitude, start.longitude)
-            x2, y2 = self._screen_position(end.latitude, end.longitude)
+            geometry = self.route_geometries[index] if index < len(self.route_geometries) else ()
+            coordinates = geometry or (
+                (start.latitude, start.longitude),
+                (end.latitude, end.longitude),
+            )
+            points = [
+                coordinate
+                for latitude, longitude in coordinates
+                for coordinate in self._screen_position(latitude, longitude)
+            ]
             self.canvas.create_line(
-                x1, y1, x2, y2,
+                *points,
                 fill=COLORS["white"],
                 width=11,
                 capstyle="round",
                 tags=("map", "route"),
             )
             self.canvas.create_line(
-                x1, y1, x2, y2,
+                *points,
                 fill=COLORS["route"],
                 width=6,
                 capstyle="round",
@@ -391,6 +413,11 @@ class OpenStreetMapCanvas(tk.Frame):
 
     def _draw_places(self):
         for place in self.places:
+            if place.category.casefold() == "junction" and place.id not in (
+                self.start_place_id,
+                self.end_place_id,
+            ):
+                continue
             x, y = self._screen_position(place.latitude, place.longitude)
             if x < -25 or y < -25 or x > self.canvas.winfo_width() + 25 or y > self.canvas.winfo_height() + 25:
                 continue
@@ -497,12 +524,17 @@ class OpenStreetMapCanvas(tk.Frame):
             lambda event: self._open_url("https://www.openstreetmap.org/copyright"),
         )
 
-    def _draw_draft_badge(self):
-        text = "DEMO DATA · ROADS UNVERIFIED"
+    def _draw_data_badge(self):
+        text = (
+            "OPENSTREETMAP ROAD DATA · NO LIVE TRAFFIC"
+            if self.uses_osm_data
+            else "DEMO DATA · ROADS UNVERIFIED"
+        )
+        right = 330 if self.uses_osm_data else 222
         self.canvas.create_rectangle(
-            14, 14, 222, 43,
+            14, 14, right, 43,
             fill="#FFF7E8", outline="#E9C98B",
-            tags=("map", "draft-badge"),
+            tags=("map", "data-badge"),
         )
         self.canvas.create_text(
             24, 28,
@@ -510,7 +542,7 @@ class OpenStreetMapCanvas(tk.Frame):
             anchor="w",
             fill="#805714",
             font=("Segoe UI", 8, "bold"),
-            tags=("map", "draft-badge"),
+            tags=("map", "data-badge"),
         )
 
     def _open_url(self, url):

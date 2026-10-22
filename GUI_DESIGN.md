@@ -5,10 +5,10 @@ The desktop app uses Python and Tkinter for its interface. The C++ routing engin
 ## Navigation layout
 
 - A compact header identifies the project and shows whether the C++ engine is connected.
-- A left-hand trip panel has searchable start and destination fields, shortest/fastest choice, algorithm choice, **Find Shortest Route** (or **Find Fastest Route**), and **Clear Route**.
-- The route summary shows the calculated distance and estimated travel time. A scrollable directions list shows each place and the draft road segment between stops.
-- The map takes most of the window. It displays OpenStreetMap raster tiles for Karachi, approximate project place markers, and a blue route overlay. Pan with the left mouse button, zoom with the wheel or map controls, and use the reset control to return to Karachi.
-- Algorithm comparison and optional demo-road blocking remain available without crowding the trip controls. Turn on **Show demo road links** before right-clicking a link to block or reopen it.
+- A left-hand trip panel has searchable start and destination fields containing OSM-named locations and road names, shortest/fastest choice, algorithm choice, **Find Shortest Route** (or **Find Fastest Route**), and **Clear Route**. Road-name searches route to a representative junction on the selected road.
+- The route summary shows the calculated distance and estimated travel time. The directions list groups consecutive segments by road name and displays their estimated distances.
+- The map takes most of the window. It displays OpenStreetMap raster tiles, named destination markers, and the calculated route following OSM road geometry. Pan with the left mouse button, zoom with the wheel or map controls, and use the reset control to return to Karachi.
+- Algorithm comparison and optional road blocking remain available without crowding the trip controls. Turn on **Show road segments** before right-clicking a segment to block or reopen it.
 - A status line reports engine, route, and map-tile errors.
 
 The white and light-grey panels, green trip controls, restrained borders, and readable Segoe UI typography are designed to feel like a contemporary navigation app while keeping the C++ project features visible.
@@ -19,9 +19,9 @@ The map requests only tiles visible in the current viewport from `https://tile.o
 
 The map always displays a clickable **© OpenStreetMap contributors** attribution linking to the copyright page. Tile availability requires an internet connection and is best-effort. The app does not use a geocoder or live traffic service; search choices come from the project CSV data.
 
-## Draft-data warning
+## Road-data limits
 
-The current place coordinates are approximate and the road links/distances are synthetic draft data. They have not been checked against real streets. The map labels the route network as unverified demo data; route overlays are for demonstrating the C++ algorithms only and must not be used for real navigation.
+The route graph is derived from OpenStreetMap data distributed by Geofabrik. The user-facing destination coordinates are approximate and snapped to nearby road nodes; estimated travel speeds are broad road-class averages. The project does not have live traffic, turn restrictions, or guaranteed completeness, so routes are for demonstration and must not be used for safety-critical navigation. Data attribution and license details are in `data/OSM_ATTRIBUTION.md`.
 
 ## GUI boundaries
 

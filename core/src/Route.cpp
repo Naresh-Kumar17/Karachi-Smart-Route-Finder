@@ -41,6 +41,10 @@ RouteResult findRoute(const Graph& graph, int startId, int endId, bool fastest, 
         return result;
     }
 
+    if (!graph.weaklyConnected(startId, endId)) {
+        return result;
+    }
+
     const std::size_t placeCount = graph.placeCount();
     const double infinity = std::numeric_limits<double>::infinity();
     DynArray<double> costs;

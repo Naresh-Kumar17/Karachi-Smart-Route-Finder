@@ -118,6 +118,10 @@ void handleRequest(Graph& graph, const string& request)
         return;
     }
 
+    if (request == "COMPONENTS") {
+        cout << graph.weakComponentCount() << endl;
+        return;
+    }
     if (request.compare(0, 6, "ROUTE ") == 0) {
         DynArray<string> fields;
         splitRequest(request.substr(6), '|', fields);

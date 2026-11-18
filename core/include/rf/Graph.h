@@ -2,9 +2,11 @@
 #define RF_GRAPH_H
 
 #include "rf/DynArray.h"
+#include "rf/DisjointSet.h"
 #include "rf/HashTable.h"
 #include "rf/RoadType.h"
 
+#include <cstddef>
 #include <string>
 
 namespace rf {
@@ -47,6 +49,9 @@ public:
                 const std::string& geometry = "");
     bool findPlace(const std::string& name, int& id) const;
     bool setRoadBlocked(int roadId, bool blocked);
+    bool weaklyConnected(int firstPlaceId, int secondPlaceId) const;
+    std::size_t weakComponentCount() const;
+    std::size_t roadStateVersion() const;
 
     std::size_t placeCount() const;
     std::size_t roadCount() const;
@@ -60,6 +65,11 @@ private:
     DynArray<Road> roads_;
     DynArray<DynArray<Edge>> adjacency_;
     HashTable placeIds_;
+    mutable DisjointSet weakComponents_;
+    mutable bool weakComponentsDirty_ = false;
+    std::size_t roadStateVersion_ = 0;
+
+    void rebuildWeakComponents() const;
 };
 
 }

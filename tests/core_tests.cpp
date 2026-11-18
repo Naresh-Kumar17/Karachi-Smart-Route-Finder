@@ -50,6 +50,28 @@ void testRoadDirectionsAndBlocking()
     assert(graph.neighbors(0).size() == 2);
 }
 
+void testWeakConnectivityAndDisjointSetUpdates()
+{
+    Graph graph;
+    assert(graph.addPlace("Alpha", "town", 24.9, 67.0));
+    assert(graph.addPlace("Bravo", "town", 24.9, 67.1));
+    assert(graph.addPlace("Charlie", "town", 24.9, 67.2));
+    assert(graph.addPlace("Delta", "town", 24.9, 67.3));
+    assert(graph.addRoad("Alpha", "Bravo", "One way", 1.0, RoadType::Main, true) == 0);
+    assert(graph.addRoad("Bravo", "Charlie", "Bridge", 1.0, RoadType::Main, true) == 1);
+
+    assert(graph.weakComponentCount() == 2);
+    assert(graph.weaklyConnected(0, 2));
+    assert(!graph.weaklyConnected(0, 3));
+
+    assert(graph.setRoadBlocked(1, true));
+    assert(graph.weakComponentCount() == 3);
+    assert(!graph.weaklyConnected(0, 2));
+    assert(graph.setRoadBlocked(1, false));
+    assert(graph.weakComponentCount() == 2);
+    assert(graph.weaklyConnected(0, 2));
+}
+
 void testDistanceAndTimeRoutes()
 {
     Graph graph;
@@ -131,6 +153,7 @@ int main()
 {
     testHashLookup();
     testRoadDirectionsAndBlocking();
+    testWeakConnectivityAndDisjointSetUpdates();
     testDistanceAndTimeRoutes();
     testAStarMatchesDijkstraForAllPairs();
     testNoRouteAndStartEqualsEnd();

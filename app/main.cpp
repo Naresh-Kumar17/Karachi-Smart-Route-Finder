@@ -105,7 +105,7 @@ void printRoads(const Graph& graph)
     }
 }
 
-void handleRequest(Graph& graph, const string& request)
+void handleRequest(Graph& graph, RouteCache& routeCache, const string& request)
 {
     if (request == "PLACES") {
         printPlaces(graph);
@@ -117,11 +117,11 @@ void handleRequest(Graph& graph, const string& request)
         cout.flush();
         return;
     }
-
     if (request == "COMPONENTS") {
-        cout << graph.weakComponentCount() << endl;
+        cout << graph.weakComponentCount() << '\n' << flush;
         return;
     }
+
     if (request.compare(0, 6, "ROUTE ") == 0) {
         DynArray<string> fields;
         splitRequest(request.substr(6), '|', fields);
@@ -154,7 +154,8 @@ void handleRequest(Graph& graph, const string& request)
             startId,
             endId,
             fields[2] == "time",
-            fields[3] == "astar");
+            fields[3] == "astar",
+            &routeCache);
         if (!result.found) {
             cout << "NONE\n" << flush;
             return;
@@ -163,7 +164,8 @@ void handleRequest(Graph& graph, const string& request)
              << "OK|" << result.distanceKm << '|' << result.timeMin << '|'
              << result.placesExplored << '|' << joinIds(result.placeIds) << '|'
              << joinIds(result.roadIds) << '|'
-             << joinRouteGeometry(graph, result.roadIds) << '\n' << flush;
+             << joinRouteGeometry(graph, result.roadIds) << '|'
+             << (result.cacheHit ? "yes" : "no") << '\n' << flush;
         return;
     }
 
@@ -177,6 +179,7 @@ void handleRequest(Graph& graph, const string& request)
             cout << "ERR|Invalid road number\n" << flush;
             return;
         }
+        routeCache.clear();
         cout << "OK\n" << flush;
         return;
     }
@@ -213,13 +216,14 @@ int main(int argc, char* argv[])
     }
 
     if (argc > 1 && string(argv[1]) == "--serve") {
+        RouteCache routeCache;
         string request;
         while (getline(cin, request)) {
             if (request == "QUIT") {
-                handleRequest(graph, request);
+                handleRequest(graph, routeCache, request);
                 break;
             }
-            handleRequest(graph, request);
+            handleRequest(graph, routeCache, request);
         }
         return 0;
     }

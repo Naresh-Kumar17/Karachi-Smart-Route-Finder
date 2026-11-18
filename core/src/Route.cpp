@@ -4,6 +4,7 @@
 #include "rf/Stack.h"
 
 #include <cmath>
+#include <functional>
 #include <limits>
 
 namespace rf {
@@ -15,6 +16,125 @@ double heuristic(const Graph& graph, int placeId, int endId, bool fastest)
     return fastest ? distance : distance;
 }
 
+}
+
+RouteCache::RouteCache(std::size_t capacity)
+    : capacity_(capacity)
+{
+}
+
+bool RouteCache::Key::operator==(const Key& other) const
+{
+    return graph == other.graph
+        && graphVersion == other.graphVersion
+        && startId == other.startId
+        && endId == other.endId
+        && fastest == other.fastest
+        && useAStar == other.useAStar;
+}
+
+std::size_t RouteCache::KeyHash::operator()(const Key& key) const
+{
+    std::size_t hash = std::hash<const Graph*>()(key.graph);
+    const std::size_t values[] = {
+        key.graphVersion,
+        static_cast<std::size_t>(key.startId),
+        static_cast<std::size_t>(key.endId),
+        static_cast<std::size_t>(key.fastest),
+        static_cast<std::size_t>(key.useAStar),
+    };
+    for (std::size_t value : values) {
+        hash ^= value + 0x9e3779b9 + (hash << 6) + (hash >> 2);
+    }
+    return hash;
+}
+
+RouteCache::Key RouteCache::makeKey(const Graph& graph,
+                                    int startId,
+                                    int endId,
+                                    bool fastest,
+                                    bool useAStar) const
+{
+    Key key;
+    key.graph = &graph;
+    key.graphVersion = graph.roadStateVersion();
+    key.startId = startId;
+    key.endId = endId;
+    key.fastest = fastest;
+    key.useAStar = useAStar;
+    return key;
+}
+
+bool RouteCache::get(const Graph& graph,
+                     int startId,
+                     int endId,
+                     bool fastest,
+                     bool useAStar,
+                     RouteResult& result)
+{
+    const Key key = makeKey(graph, startId, endId, fastest, useAStar);
+    const auto found = index_.find(key);
+    if (found == index_.end()) {
+        return false;
+    }
+
+    entries_.splice(entries_.begin(), entries_, found->second);
+    result = found->second->result;
+    result.cacheHit = true;
+    return true;
+}
+
+void RouteCache::put(const Graph& graph,
+                     int startId,
+                     int endId,
+                     bool fastest,
+                     bool useAStar,
+                     const RouteResult& result)
+{
+    if (capacity_ == 0) {
+        return;
+    }
+
+    const Key key = makeKey(graph, startId, endId, fastest, useAStar);
+    for (auto entry = entries_.begin(); entry != entries_.end();) {
+        if (entry->key.graph == &graph
+            && entry->key.graphVersion != key.graphVersion) {
+            index_.erase(entry->key);
+            entry = entries_.erase(entry);
+        } else {
+            ++entry;
+        }
+    }
+
+    const auto found = index_.find(key);
+    if (found != index_.end()) {
+        found->second->result = result;
+        found->second->result.cacheHit = false;
+        entries_.splice(entries_.begin(), entries_, found->second);
+        return;
+    }
+
+    Entry entry;
+    entry.key = key;
+    entry.result = result;
+    entry.result.cacheHit = false;
+    entries_.push_front(entry);
+    index_[key] = entries_.begin();
+    if (entries_.size() > capacity_) {
+        index_.erase(entries_.back().key);
+        entries_.pop_back();
+    }
+}
+
+void RouteCache::clear()
+{
+    entries_.clear();
+    index_.clear();
+}
+
+std::size_t RouteCache::size() const
+{
+    return entries_.size();
 }
 
 double straightLineKm(const Place& from, const Place& to)
@@ -32,7 +152,12 @@ double straightLineKm(const Place& from, const Place& to)
     return earthRadiusKm * 2.0 * std::atan2(std::sqrt(value), std::sqrt(1.0 - value));
 }
 
-RouteResult findRoute(const Graph& graph, int startId, int endId, bool fastest, bool useAStar)
+RouteResult findRoute(const Graph& graph,
+                      int startId,
+                      int endId,
+                      bool fastest,
+                      bool useAStar,
+                      RouteCache* cache)
 {
     RouteResult result;
     if (startId < 0 || endId < 0
@@ -41,7 +166,13 @@ RouteResult findRoute(const Graph& graph, int startId, int endId, bool fastest, 
         return result;
     }
 
+    if (cache != nullptr && cache->get(graph, startId, endId, fastest, useAStar, result)) {
+        return result;
+    }
     if (!graph.weaklyConnected(startId, endId)) {
+        if (cache != nullptr) {
+            cache->put(graph, startId, endId, fastest, useAStar, result);
+        }
         return result;
     }
 
@@ -100,6 +231,9 @@ RouteResult findRoute(const Graph& graph, int startId, int endId, bool fastest, 
     }
 
     if (!finished[static_cast<std::size_t>(endId)]) {
+        if (cache != nullptr) {
+            cache->put(graph, startId, endId, fastest, useAStar, result);
+        }
         return result;
     }
 
@@ -129,6 +263,9 @@ RouteResult findRoute(const Graph& graph, int startId, int endId, bool fastest, 
         result.timeMin += road.timeMin;
     }
     result.found = true;
+    if (cache != nullptr) {
+        cache->put(graph, startId, endId, fastest, useAStar, result);
+    }
     return result;
 }
 

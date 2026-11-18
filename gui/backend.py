@@ -67,6 +67,7 @@ class Route:
     place_ids: tuple
     road_ids: tuple
     road_geometries: tuple
+    cache_hit: bool
 
 
 class RouteBackend:
@@ -202,8 +203,10 @@ class RouteBackend:
             return None
 
         fields = response.split("|")
-        if len(fields) != 7 or fields[0] != "OK":
+        if len(fields) != 8 or fields[0] != "OK":
             raise BackendProtocolError(f"Unexpected route response: {response}")
+        if fields[7] not in ("yes", "no"):
+            raise BackendProtocolError(f"Invalid route cache status: {response}")
 
         try:
             place_ids = tuple(int(item) for item in fields[4].split(",") if item)
@@ -222,6 +225,7 @@ class RouteBackend:
                 place_ids=place_ids,
                 road_ids=road_ids,
                 road_geometries=road_geometries,
+                cache_hit=fields[7] == "yes",
             )
         except ValueError as error:
             raise BackendProtocolError(f"Invalid values in route response: {response}") from error
@@ -229,6 +233,16 @@ class RouteBackend:
         if len(route.place_ids) != len(route.road_ids) + 1:
             raise BackendProtocolError(f"Route response has mismatched places and roads: {response}")
         return route
+
+    def weak_component_count(self):
+        response = self._request("COMPONENTS")
+        try:
+            count = int(response)
+        except ValueError as error:
+            raise BackendProtocolError(f"Unexpected connectivity response: {response}") from error
+        if count < 0:
+            raise BackendProtocolError(f"Invalid connectivity component count: {count}")
+        return count
 
     def set_blocked(self, road_id, blocked):
         command = "BLOCK" if blocked else "UNBLOCK"

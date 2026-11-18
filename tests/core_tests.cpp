@@ -94,6 +94,44 @@ void testDistanceAndTimeRoutes()
     assert(shortest.roadIds.size() == 2);
 }
 
+void testRouteCacheAndRoadStateInvalidation()
+{
+    Graph graph;
+    makeTestGraph(graph);
+    RouteCache cache(2);
+
+    const RouteResult first = findRoute(graph, 0, 3, false, false, &cache);
+    assert(first.found);
+    assert(!first.cacheHit);
+
+    const RouteResult cached = findRoute(graph, 0, 3, false, false, &cache);
+    assert(cached.found);
+    assert(cached.cacheHit);
+    assert(cached.distanceKm == first.distanceKm);
+
+    assert(graph.setRoadBlocked(0, true));
+    const RouteResult afterBlock = findRoute(graph, 0, 3, false, false, &cache);
+    assert(afterBlock.found);
+    assert(!afterBlock.cacheHit);
+    assert(afterBlock.distanceKm == 3.0);
+    assert(cache.size() == 1);
+}
+
+void testRouteCacheLeastRecentlyUsedEviction()
+{
+    Graph graph;
+    makeTestGraph(graph);
+    RouteCache cache(2);
+
+    assert(findRoute(graph, 0, 3, false, false, &cache).found);
+    assert(findRoute(graph, 0, 1, false, false, &cache).found);
+    assert(findRoute(graph, 0, 3, false, false, &cache).cacheHit);
+    assert(findRoute(graph, 0, 2, false, false, &cache).found);
+    assert(cache.size() == 2);
+    assert(findRoute(graph, 0, 3, false, false, &cache).cacheHit);
+    assert(!findRoute(graph, 0, 1, false, false, &cache).cacheHit);
+}
+
 void testAStarMatchesDijkstraForAllPairs()
 {
     Graph graph;
@@ -155,6 +193,8 @@ int main()
     testRoadDirectionsAndBlocking();
     testWeakConnectivityAndDisjointSetUpdates();
     testDistanceAndTimeRoutes();
+    testRouteCacheAndRoadStateInvalidation();
+    testRouteCacheLeastRecentlyUsedEviction();
     testAStarMatchesDijkstraForAllPairs();
     testNoRouteAndStartEqualsEnd();
     testHeapAndStack();

@@ -6,7 +6,80 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "gui"))
 
 from backend import Place, Road
-from main import build_osm_search_options
+from main import (
+    PlaceSearchTrie,
+    build_osm_search_options,
+    search_place_suggestions,
+)
+
+
+class PlaceSearchTests(unittest.TestCase):
+    def test_exact_and_prefix_matches_are_prioritized(self):
+        names = [
+            "Central Avenue",
+            "Airport Road",
+            "Jinnah Airport",
+            "Jinnah Airport Terminal",
+        ]
+
+        self.assertEqual(
+            search_place_suggestions(names, "jinnah airport"),
+            ["Jinnah Airport", "Jinnah Airport Terminal"],
+        )
+
+    def test_multi_word_search_is_order_independent(self):
+        names = ["North Nazimabad", "Nazimabad North", "Nazimabad"]
+
+        self.assertEqual(
+            search_place_suggestions(names, "nazimabad north"),
+            ["Nazimabad North", "North Nazimabad"],
+        )
+
+    def test_limit_applies_after_relevance_ranking(self):
+        names = [f"Jinnah Airport Stop {index}" for index in range(150)]
+        names.append("Jinnah Airport")
+
+        self.assertEqual(
+            search_place_suggestions(names, "Jinnah Airport", limit=1),
+            ["Jinnah Airport"],
+        )
+
+    def test_empty_query_returns_initial_suggestions(self):
+        names = ["Airport", "Keamari"]
+
+        self.assertEqual(search_place_suggestions(names, "  "), names)
+
+    def test_trie_search_preserves_ranked_prefix_and_substring_results(self):
+        names = [
+            "North Nazimabad",
+            "Nazimabad North",
+            "Jinnah Airport",
+            "Airport Road",
+            "Old Jinnah International Airport",
+        ]
+        trie = PlaceSearchTrie(names)
+
+        for query in ("jinnah airport", "airport jinnah", "innah", "north naz"):
+            with self.subTest(query=query):
+                self.assertEqual(
+                    search_place_suggestions(names, query),
+                    search_place_suggestions(names, query, search_trie=trie),
+                )
+
+    def test_trie_search_keeps_top_matches_before_limit(self):
+        names = [f"Airport Road {index}" for index in range(150)]
+        names.append("Airport Road")
+        trie = PlaceSearchTrie(names)
+
+        self.assertEqual(
+            search_place_suggestions(names, "Airport Road", limit=1),
+            search_place_suggestions(
+                names,
+                "Airport Road",
+                limit=1,
+                search_trie=trie,
+            ),
+        )
 
 
 class OSMSearchOptionsTests(unittest.TestCase):

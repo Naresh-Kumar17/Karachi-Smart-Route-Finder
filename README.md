@@ -62,6 +62,7 @@ The desktop app can display the route on an OpenStreetMap basemap. It can also c
 - View the route over OpenStreetMap tiles
 - Compare both search algorithms
 - Block or reopen road segments
+- Inspect disconnected road regions and redraw only map-visible features
 - Recalculate when the road network changes
 
 </td>
@@ -71,8 +72,9 @@ The desktop app can display the route on an OpenStreetMap basemap. It can also c
 
 ### 🧩 Learn the DSA
 - Graph stored with adjacency lists
-- Custom dynamic array and chained hash table
-- Custom binary min-heap and stack
+- Custom dynamic array, chained hash table, and binary min-heap
+- Stack-based route reconstruction and Trie-based location autocomplete
+- R-tree map visibility queries, disjoint-set connectivity, and an LRU route cache
 - C++ does the route search; Python presents it
 
 </td>
@@ -172,10 +174,14 @@ flowchart LR
 | Adjacency-list graph | Stores places and connected roads | `O(V + E)` storage |
 | Custom hash table | Finds a place ID by normalized name | `O(1)` average lookup |
 | Custom binary min-heap | Selects the next lowest-priority place | `O(log V)` push/pop |
+| Trie | Finds word-prefix autocomplete candidates | `O(P + C)` candidate traversal; substring fallback scans `O(N)` |
+| R-tree | Finds map objects intersecting the visible map bounds | `O(log N + K)` average query |
+| Disjoint set | Checks weak road-network connectivity | Amortized `O(α(V))` per operation |
+| LRU route cache | Reuses the 64 most recent route results; network changes invalidate entries | `O(1)` average lookup/update |
 | Dijkstra | Finds a minimum-cost path for non-negative weights | `O((V + E) log V)` |
 | Route reconstruction | Produces the ordered path from saved parents | `O(L)` |
 
-`V` is the number of places, `E` is the number of road connections, and `L` is the returned path length. A* has the same worst-case graph-search scale; its actual benefit depends on the heuristic and data.
+`V` is the number of places, `E` is the number of road connections, `P` is the query length, `C` is the number of Trie candidates examined, `K` is the number of returned matches, `N` is the number of indexed map objects, and `L` is the returned path length. The connectivity check treats one-way roads as undirected and is a necessary, but not sufficient, condition for a directed route. Blocking or reopening a road rebuilds the disjoint set on its next query. A* has the same worst-case graph-search scale; its actual benefit depends on the heuristic and data.
 
 </details>
 

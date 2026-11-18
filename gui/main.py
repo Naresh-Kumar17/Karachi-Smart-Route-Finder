@@ -1,12 +1,108 @@
 import math
 import tkinter as tk
 from tkinter import ttk
+from typing import Optional
 
 from backend import BackendError, BackendProtocolError, Place, Road, RouteBackend
 from osm_map import OpenStreetMapCanvas
 
 
 MAX_PLACE_SUGGESTIONS = 100
+
+
+class PlaceSearchTrie:
+    def __init__(self, names: list[str]):
+        self.root = {"children": {}, "matches": []}
+        for index, name in enumerate(names):
+            for word in set(name.casefold().split()):
+                node = self.root
+                for character in word:
+                    node = node["children"].setdefault(
+                        character,
+                        {"children": {}, "matches": []},
+                    )
+                node["matches"].append(index)
+
+    def matching_indices(self, terms: list[str]) -> set[int]:
+        candidates = None
+        for term in terms:
+            node = self.root
+            for character in term:
+                node = node["children"].get(character)
+                if node is None:
+                    return set()
+
+            term_matches = set()
+            pending = [node]
+            while pending:
+                current = pending.pop()
+                term_matches.update(current["matches"])
+                pending.extend(current["children"].values())
+
+            if candidates is None:
+                candidates = term_matches
+            else:
+                candidates.intersection_update(term_matches)
+                if not candidates:
+                    return set()
+
+        return candidates if candidates is not None else set()
+
+
+def search_place_suggestions(
+    names: list[str],
+    query: str,
+    limit: int = MAX_PLACE_SUGGESTIONS,
+    search_trie: Optional[PlaceSearchTrie] = None,
+) -> list[str]:
+    terms = query.casefold().split()
+    if not terms:
+        return names[:limit]
+
+    ranked_matches = [[], [], [], []]
+    normalized_query = " ".join(terms)
+    prefix_indices = (
+        search_trie.matching_indices(terms)
+        if search_trie is not None
+        else None
+    )
+    prefix_names = (
+        [names[index] for index in sorted(prefix_indices)]
+        if prefix_indices is not None
+        else names
+    )
+    for name in prefix_names:
+        normalized_name = name.casefold()
+        if search_trie is None and not all(
+            term in normalized_name for term in terms
+        ):
+            continue
+        words = normalized_name.split()
+        if normalized_name == normalized_query:
+            rank = 0
+        elif normalized_name.startswith(normalized_query):
+            rank = 1
+        elif search_trie is None and not all(
+            any(word.startswith(term) for word in words) for term in terms
+        ):
+            rank = 3
+        else:
+            rank = 2
+        ranked_matches[rank].append(name)
+
+    ranked_prefix_matches = [name for matches in ranked_matches[:3] for name in matches]
+    if prefix_indices is not None and len(ranked_prefix_matches) < limit:
+        prefix_names_set = set(prefix_names)
+        for name in names:
+            normalized_name = name.casefold()
+            if name not in prefix_names_set and all(
+                term in normalized_name for term in terms
+            ):
+                ranked_matches[3].append(name)
+                if len(ranked_prefix_matches) + len(ranked_matches[3]) >= limit:
+                    break
+
+    return [name for matches in ranked_matches for name in matches][:limit]
 
 
 def build_osm_search_options(places: list[Place], roads: list[Road]) -> dict[str, int]:
@@ -82,6 +178,12 @@ class RouteFinderApp:
         self.selectable_place_names = set()
         self.search_node_by_label = {}
         self.search_place_names = []
+        self.search_trie = None
+        self.suggestion_values = []
+        self.suggestion_box = None
+        self.suggestion_variable = None
+        self.suggestion_popup = None
+        self.suggestion_list = None
         self.roads = []
         self.place_by_id = {}
         self.road_by_id = {}
@@ -176,11 +278,10 @@ class RouteFinderApp:
             arrowcolor=COLORS["muted"],
         )
         style.configure(
-            "Location.TCombobox",
-            padding=(8, 5),
+            "Location.TEntry",
+            padding=(8, 6),
             fieldbackground="#FFFFFF",
             foreground=COLORS["text"],
-            arrowcolor=COLORS["muted"],
         )
         style.configure(
             "TRadiobutton",
@@ -284,16 +385,17 @@ class RouteFinderApp:
         )
         self.start_box = self._location_field(card, "STARTING POINT", self.start_var, 2)
         self.end_box = self._location_field(card, "DESTINATION", self.end_var, 4)
-        self.start_box.bind(
-            "<KeyRelease>",
-            lambda event: self._filter_places(self.start_box, self.start_var),
-        )
-        self.end_box.bind(
-            "<KeyRelease>",
-            lambda event: self._filter_places(self.end_box, self.end_var),
-        )
-        self.start_box.bind("<<ComboboxSelected>>", self._selection_changed)
-        self.end_box.bind("<<ComboboxSelected>>", self._selection_changed)
+        self._create_suggestion_popup()
+        for box in (self.start_box, self.end_box):
+            box.bind(
+                "<KeyRelease>",
+                lambda event, field=box: self._filter_places(field, event),
+            )
+            box.bind("<Down>", self._navigate_suggestions)
+            box.bind("<Up>", self._navigate_suggestions)
+            box.bind("<Return>", self._accept_suggestion)
+            box.bind("<Escape>", self._dismiss_suggestions)
+            box.bind("<FocusOut>", self._schedule_suggestion_dismiss)
 
         ttk.Label(card, text="ROUTE PREFERENCE", style="Muted.TLabel").grid(
             row=6, column=0, sticky="w", pady=(8, 4)
@@ -340,15 +442,32 @@ class RouteFinderApp:
     def _location_field(self, parent, caption, variable, row):
         label = ttk.Label(parent, text=caption, style="Muted.TLabel")
         label.grid(row=row, column=0, sticky="w", pady=(0, 5))
-        box = ttk.Combobox(
+        box = ttk.Entry(
             parent,
             textvariable=variable,
-            state="normal",
-            style="Location.TCombobox",
+            style="Location.TEntry",
             font=("Segoe UI", 10),
         )
         box.grid(row=row + 1, column=0, sticky="ew")
         return box
+
+    def _create_suggestion_popup(self):
+        self.suggestion_popup = tk.Toplevel(self.root)
+        self.suggestion_popup.withdraw()
+        self.suggestion_popup.overrideredirect(True)
+        self.suggestion_list = tk.Listbox(
+            self.suggestion_popup,
+            height=8,
+            font=("Segoe UI", 9),
+            background=COLORS["surface"],
+            foreground=COLORS["text"],
+            selectbackground=COLORS["green"],
+            selectforeground="#FFFFFF",
+            activestyle="none",
+            exportselection=False,
+        )
+        self.suggestion_list.pack(fill="both", expand=True)
+        self.suggestion_list.bind("<ButtonRelease-1>", self._accept_suggestion)
 
     def _create_route_summary(self, parent):
         self.summary_card = tk.Frame(
@@ -462,6 +581,12 @@ class RouteFinderApp:
             style="Muted.TLabel",
         )
         self.blocked_count_label.pack(side="left")
+        self.network_components_label = ttk.Label(
+            footer,
+            text="Network regions: — (one-way ignored)",
+            style="Muted.TLabel",
+        )
+        self.network_components_label.pack(anchor="w", pady=(5, 0))
         self.blocked_details = tk.Frame(footer, background=COLORS["surface"])
         self.blocked_list = tk.Listbox(
             self.blocked_details,
@@ -544,6 +669,7 @@ class RouteFinderApp:
             self.backend = RouteBackend()
             self.places = self.backend.places()
             self.roads = self.backend.roads()
+            component_count = self.backend.weak_component_count()
         except (BackendError, BackendProtocolError) as error:
             failed_backend = self.backend
             self.backend = None
@@ -570,10 +696,8 @@ class RouteFinderApp:
             self.search_node_by_label,
             key=str.casefold,
         )
+        self.search_trie = PlaceSearchTrie(self.search_place_names)
         self.selectable_place_names = set(self.search_node_by_label)
-        initial_suggestions = self.search_place_names[:MAX_PLACE_SUGGESTIONS]
-        self.start_box.configure(values=initial_suggestions)
-        self.end_box.configure(values=initial_suggestions)
         if self.search_place_names:
             self.start_var.set(self._default_place(self.search_place_names, "Keamari", 0))
             self.end_var.set(
@@ -584,6 +708,7 @@ class RouteFinderApp:
                 )
             )
         self.map_view.set_data(self.places, self.roads, self.backend.uses_osm_data)
+        self._show_network_components(component_count)
         self._update_map_selection()
         self.engine_badge.configure(text="  C++ ENGINE READY  ", fg=COLORS["green"])
         self.restart_button.configure(state="disabled")
@@ -606,17 +731,84 @@ class RouteFinderApp:
                 return name
         return names[fallback]
 
-    def _filter_places(self, box, variable):
-        query = variable.get().strip().casefold()
-        names = self.search_place_names
-        matches = (
-            [name for name in names if query in name.casefold()][:MAX_PLACE_SUGGESTIONS]
-            if query
-            else names[:MAX_PLACE_SUGGESTIONS]
+    def _filter_places(self, box, event=None):
+        if event is not None and event.keysym in {
+            "Return",
+            "Down",
+            "Up",
+            "Escape",
+            "Tab",
+        }:
+            return
+        matches = search_place_suggestions(
+            self.search_place_names,
+            box.get(),
+            search_trie=self.search_trie,
         )
-        box.configure(values=matches)
+        self.suggestion_box = box
+        self.suggestion_variable = (
+            self.start_var if box is self.start_box else self.end_var
+        )
+        self.suggestion_values = matches
+        self.suggestion_list.delete(0, tk.END)
+        for name in matches:
+            self.suggestion_list.insert(tk.END, name)
+        if box.get().strip() and matches:
+            self.root.update_idletasks()
+            width = max(box.winfo_width(), 260)
+            height = min(len(matches), 8) * 24
+            x = box.winfo_rootx()
+            y = box.winfo_rooty() + box.winfo_height()
+            self.suggestion_popup.geometry(f"{width}x{height}+{x}+{y}")
+            self.suggestion_popup.deiconify()
+            self.suggestion_popup.lift()
+        else:
+            self._hide_suggestions()
         self._update_map_selection()
         self._update_action_states()
+
+    def _hide_suggestions(self):
+        if self.suggestion_popup is not None:
+            self.suggestion_popup.withdraw()
+
+    def _schedule_suggestion_dismiss(self, event=None):
+        self.root.after(150, self._hide_suggestions)
+
+    def _navigate_suggestions(self, event=None):
+        if self.suggestion_values:
+            selection = self.suggestion_list.curselection()
+            current = selection[0] if selection else -1
+            if event.keysym == "Up":
+                index = (
+                    max(0, current - 1)
+                    if current >= 0
+                    else len(self.suggestion_values) - 1
+                )
+            else:
+                index = min(current + 1, len(self.suggestion_values) - 1)
+            self.suggestion_list.selection_clear(0, tk.END)
+            self.suggestion_list.selection_set(index)
+            self.suggestion_list.activate(index)
+            return "break"
+
+    def _accept_suggestion(self, event=None):
+        if not self.suggestion_values:
+            return "break"
+        if event is not None and event.widget is self.suggestion_list:
+            index = self.suggestion_list.nearest(event.y)
+        else:
+            selection = self.suggestion_list.curselection()
+            index = selection[0] if selection else 0
+        value = self.suggestion_values[index]
+        self.suggestion_variable.set(value)
+        self.suggestion_box.icursor(tk.END)
+        self._hide_suggestions()
+        self._selection_changed()
+        return "break"
+
+    def _dismiss_suggestions(self, event=None):
+        self._hide_suggestions()
+        return "break"
 
     def _selected_places_valid(self):
         return self.start_var.get() in self.selectable_place_names and self.end_var.get() in self.selectable_place_names
@@ -679,7 +871,12 @@ class RouteFinderApp:
 
         self.distance_value.configure(text=f"{result.distance_km:.1f} km")
         self.time_value.configure(text=f"~{result.time_min:.0f} min")
-        self.explored_label.configure(text=f"{result.explored} road nodes explored")
+        if result.cache_hit:
+            self.explored_label.configure(
+                text=f"Cached route · {result.explored} nodes in original search"
+            )
+        else:
+            self.explored_label.configure(text=f"{result.explored} road nodes explored")
         self._show_directions(result)
         self._set_status("Route calculated using the C++ routing engine.")
         self._update_action_states()
@@ -866,6 +1063,7 @@ class RouteFinderApp:
         try:
             self.backend.set_blocked(road_id, blocked)
             self.roads = self.backend.roads()
+            component_count = self.backend.weak_component_count()
         except (BackendError, BackendProtocolError) as error:
             self._handle_backend_error(error)
             return
@@ -873,12 +1071,20 @@ class RouteFinderApp:
             self.places,
             self.roads,
             self.backend.uses_osm_data,
+            preserve_spatial_indexes=True,
         )
         self.road_by_id = {road.id: road for road in self.roads}
+        self._show_network_components(component_count)
         self.map_view.set_draft_links_visible(self.show_links_var.get())
         self._refresh_blocked_roads()
         self._clear_route()
         self._set_status("Road status updated. Find a new route to recalculate.")
+
+    def _show_network_components(self, count):
+        region_word = "region" if count == 1 else "regions"
+        self.network_components_label.configure(
+            text=f"Network: {count} weak {region_word} (one-way ignored)"
+        )
 
     def _refresh_blocked_roads(self):
         self.blocked_list.delete(0, "end")

@@ -15,8 +15,13 @@ bool Graph::addPlace(const std::string& name, const std::string& category, doubl
         return false;
     }
 
+    if (weakComponentsDirty_) {
+        rebuildWeakComponents();
+    }
     places_.push_back(std::move(newPlace));
     adjacency_.push_back(DynArray<Edge>());
+    weakComponents_.addElement();
+    ++roadStateVersion_;
     return true;
 }
 
@@ -33,6 +38,10 @@ int Graph::addRoad(const std::string& fromName,
     if (!findPlace(fromName, fromId) || !findPlace(toName, toId)
         || fromId == toId || distanceKm <= 0.0) {
         return -1;
+    }
+
+    if (weakComponentsDirty_) {
+        rebuildWeakComponents();
     }
 
     Road newRoad;
@@ -61,6 +70,8 @@ int Graph::addRoad(const std::string& fromName,
         adjacency_[static_cast<std::size_t>(toId)].push_back(reverse);
     }
 
+    weakComponents_.unite(fromId, toId);
+    ++roadStateVersion_;
     return static_cast<int>(roads_.size() - 1);
 }
 
@@ -74,8 +85,56 @@ bool Graph::setRoadBlocked(int roadId, bool blocked)
     if (roadId < 0 || static_cast<std::size_t>(roadId) >= roads_.size()) {
         return false;
     }
-    roads_[static_cast<std::size_t>(roadId)].blocked = blocked;
+    Road& road = roads_[static_cast<std::size_t>(roadId)];
+    if (road.blocked != blocked) {
+        road.blocked = blocked;
+        weakComponentsDirty_ = true;
+        ++roadStateVersion_;
+    }
     return true;
+}
+
+bool Graph::weaklyConnected(int firstPlaceId, int secondPlaceId) const
+{
+    if (firstPlaceId < 0 || secondPlaceId < 0
+        || static_cast<std::size_t>(firstPlaceId) >= places_.size()
+        || static_cast<std::size_t>(secondPlaceId) >= places_.size()) {
+        return false;
+    }
+    rebuildWeakComponents();
+    const int firstRoot = weakComponents_.find(firstPlaceId);
+    const int secondRoot = weakComponents_.find(secondPlaceId);
+    return firstRoot == secondRoot;
+}
+
+std::size_t Graph::weakComponentCount() const
+{
+    rebuildWeakComponents();
+    return weakComponents_.componentCount();
+}
+
+std::size_t Graph::roadStateVersion() const
+{
+    return roadStateVersion_;
+}
+
+void Graph::rebuildWeakComponents() const
+{
+    if (!weakComponentsDirty_) {
+        return;
+    }
+
+    weakComponents_ = DisjointSet();
+    for (std::size_t i = 0; i < places_.size(); ++i) {
+        weakComponents_.addElement();
+    }
+    for (std::size_t i = 0; i < roads_.size(); ++i) {
+        const Road& road = roads_[i];
+        if (!road.blocked) {
+            weakComponents_.unite(road.from, road.to);
+        }
+    }
+    weakComponentsDirty_ = false;
 }
 
 std::size_t Graph::placeCount() const

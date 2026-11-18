@@ -10,6 +10,8 @@ from time import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from spatial_index import SpatialIndex
+
 
 TILE_SIZE = 256
 START_LATITUDE = 24.8607
@@ -87,6 +89,11 @@ class OpenStreetMapCanvas(tk.Frame):
         self.places = []
         self.roads = []
         self.place_by_id = {}
+        self.place_spatial_index = SpatialIndex()
+        self.road_spatial_index = SpatialIndex()
+        self.road_index_built = False
+        self.visible_place_ids = ()
+        self.visible_road_ids = ()
         self.route_place_ids = ()
         self.route_road_ids = ()
         self.route_geometries = ()
@@ -115,10 +122,26 @@ class OpenStreetMapCanvas(tk.Frame):
         self.canvas.bind("<Button-3>", self._right_click)
         self.after(100, self._drain_tile_results)
 
-    def set_data(self, places, roads, uses_osm_data=False):
+    def set_data(self, places, roads, uses_osm_data=False, preserve_spatial_indexes=False):
         self.places = places
         self.roads = roads
         self.place_by_id = {place.id: place for place in places}
+        if not preserve_spatial_indexes:
+            self.place_spatial_index.build(
+                (
+                    place.longitude,
+                    place.latitude,
+                    place.longitude,
+                    place.latitude,
+                    place.id,
+                )
+                for place in places
+                if place.category.casefold() != "junction"
+            )
+            self.road_spatial_index.build(())
+            self.road_index_built = False
+            if self.show_draft_links:
+                self._build_road_spatial_index()
         self.uses_osm_data = uses_osm_data
         self._redraw()
 
@@ -144,7 +167,27 @@ class OpenStreetMapCanvas(tk.Frame):
 
     def set_draft_links_visible(self, visible):
         self.show_draft_links = visible
+        if visible and not self.road_index_built:
+            self._build_road_spatial_index()
         self._redraw()
+
+    def _build_road_spatial_index(self):
+        def road_bounds():
+            for road in self.roads:
+                start = self.place_by_id.get(road.from_id)
+                end = self.place_by_id.get(road.to_id)
+                if start is None or end is None:
+                    continue
+                yield (
+                    min(start.longitude, end.longitude),
+                    min(start.latitude, end.latitude),
+                    max(start.longitude, end.longitude),
+                    max(start.latitude, end.latitude),
+                    road.id,
+                )
+
+        self.road_spatial_index.build(road_bounds())
+        self.road_index_built = True
 
     def zoom_at(self, change, x=None, y=None):
         next_zoom = max(MIN_ZOOM, min(MAX_ZOOM, self.zoom + change))
@@ -292,6 +335,16 @@ class OpenStreetMapCanvas(tk.Frame):
         height = max(1, event.height if event else canvas.winfo_height())
         canvas.delete("map")
         left, top, first_x, last_x, first_y, last_y = self._visible_tile_range(width, height)
+        geographic_bounds = self._visible_geographic_bounds(width, height)
+        self.visible_place_ids = self._query_visible_ids(
+            self.place_spatial_index,
+            geographic_bounds,
+        )
+        self.visible_road_ids = (
+            self._query_visible_ids(self.road_spatial_index, geographic_bounds)
+            if self.show_draft_links
+            else ()
+        )
         for tile_x in range(first_x, last_x + 1):
             for tile_y in range(first_y, last_y + 1):
                 key = (self.zoom, tile_x % (1 << self.zoom), tile_y)
@@ -320,6 +373,44 @@ class OpenStreetMapCanvas(tk.Frame):
         self._draw_attribution(width, height)
         self._draw_data_badge()
 
+    def _visible_geographic_bounds(self, width, height):
+        world_size = _world_size(self.zoom)
+        left = self.center_x - width / 2 - 25
+        right = self.center_x + width / 2 + 25
+        top = max(0, self.center_y - height / 2 - 25)
+        bottom = min(world_size, self.center_y + height / 2 + 25)
+
+        def longitude(pixel_x):
+            return (pixel_x % world_size) / world_size * 360.0 - 180.0
+
+        def latitude(pixel_y):
+            mercator_y = 1.0 - 2.0 * pixel_y / world_size
+            return math.degrees(math.atan(math.sinh(math.pi * mercator_y)))
+
+        north = latitude(top)
+        south = latitude(bottom)
+        if right - left >= world_size:
+            longitude_ranges = [(-180.0, 180.0)]
+        else:
+            west = longitude(left)
+            east = longitude(right)
+            longitude_ranges = (
+                [(west, east)]
+                if west <= east
+                else [(west, 180.0), (-180.0, east)]
+            )
+        return [
+            (west, south, east, north)
+            for west, east in longitude_ranges
+        ]
+
+    @staticmethod
+    def _query_visible_ids(index, bounds):
+        visible_ids = set()
+        for rectangle in bounds:
+            visible_ids.update(index.query(rectangle))
+        return tuple(sorted(visible_ids))
+
     def _screen_position(self, latitude, longitude):
         width = self.canvas.winfo_width()
         height = self.canvas.winfo_height()
@@ -330,7 +421,8 @@ class OpenStreetMapCanvas(tk.Frame):
         return width / 2 + delta_x, height / 2 + world_y - self.center_y
 
     def _draw_roads(self):
-        for road in self.roads:
+        for road_id in self.visible_road_ids:
+            road = self.roads[road_id]
             start = self.place_by_id.get(road.from_id)
             end = self.place_by_id.get(road.to_id)
             if start is None or end is None:
@@ -412,7 +504,8 @@ class OpenStreetMapCanvas(tk.Frame):
             )
 
     def _draw_places(self):
-        for place in self.places:
+        for place_id in self.visible_place_ids:
+            place = self.place_by_id[place_id]
             if place.category.casefold() == "junction" and place.id not in (
                 self.start_place_id,
                 self.end_place_id,

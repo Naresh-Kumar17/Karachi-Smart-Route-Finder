@@ -7,3 +7,6 @@
 /.venv/
 /venv/
 *.osm.pbf
+build/
+cmake-build-geofabrik/
+data/osm-source/*.osm.pbf
